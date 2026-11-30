@@ -45,6 +45,10 @@ export const en = {
     from: (title: string) => `From “${title}”`,
     noTasks: "Does not accept tasks",
     noMatch: "No live session matches.",
+    fold: (group: string) => `Fold ${group}`,
+    unfold: (group: string) => `Unfold ${group}`,
+    moveUp: "Move up",
+    moveDown: "Move down",
   },
   header: {
     ai: "AI",
@@ -272,10 +276,10 @@ export const en = {
       live2dHint: "An avatar with a Live2D model: livelier, and it uses more memory and graphics power.",
       live2dStatus: {
         development: "Live2D runs from the development runtime (NL_DEV_LIVE2D_RUNTIME).",
-        "no-runtime": "This version of NL cannot show Live2D yet. Until it can, the pet shows the avatar's light form, or the ball.",
-        "runtime-refused":
-          "The installed Live2D runtime is not one this version of NL accepts. Until it is, the pet shows the avatar's light form, or the ball.",
+        "no-runtime":
+          "Live2D needs the Live2D Cubism runtime, which NL does not include. Put live2dcubismcore.min.js, cubism-framework.js, and the shaders folder in the folder below, or ask your AI agent to install it with the avatar skill. Until then the pet shows the avatar's light form, or the ball.",
       },
+      runtimeFolder: "Open the runtime folder",
       avatar: "Avatar",
       ball: "Ball",
       ballDetail: "Built in",
@@ -352,6 +356,10 @@ export const zhCN: Messages = {
     from: (title: string) => `来自「${title}」`,
     noTasks: "不接收任务",
     noMatch: "没有匹配的会话。",
+    fold: (group: string) => `折叠${group}`,
+    unfold: (group: string) => `展开${group}`,
+    moveUp: "上移",
+    moveDown: "下移",
   },
   header: {
     ai: "AI",
@@ -579,9 +587,10 @@ export const zhCN: Messages = {
       live2dHint: "带 Live2D 模型的形象，更生动，也更占内存和显卡。",
       live2dStatus: {
         development: "Live2D 由开发用的运行库（NL_DEV_LIVE2D_RUNTIME）显示。",
-        "no-runtime": "这个版本的 NL 还不能显示 Live2D，在此之前桌宠显示该形象的轻量版本，或小球。",
-        "runtime-refused": "已安装的 Live2D 运行库不是这个版本的 NL 认可的，在此之前桌宠显示该形象的轻量版本，或小球。",
+        "no-runtime":
+          "Live2D 需要 Live2D Cubism 运行库，NL 不自带。把 live2dcubismcore.min.js、cubism-framework.js 和 shaders 文件夹放进下面的文件夹，或者让 AI 助手用形象 skill 安装。在此之前桌宠显示该形象的轻量版本，或小球。",
       },
+      runtimeFolder: "打开运行库文件夹",
       avatar: "形象",
       ball: "小球",
       ballDetail: "内置",

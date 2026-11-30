@@ -19,7 +19,7 @@ The scripts need Node 22.18 or later (`node --version`); they use only Node's bu
    - `author`, `license`, `source`: what the user tells you or what the art's own readme or license file says. Ask when you do not know. Never invent them; write `unknown, personal use` rather than guess.
    - Map every state, expression, gesture, and pointer cue the art can show. `idle` is required; let the fallbacks cover the rest rather than reusing one animation everywhere.
 5. **Check it.** `node scripts/avatar.ts check <pack>` must report no errors. Fix every error and read every warning; `--json` gives the same report for scripts.
-6. **Install it.** `node scripts/avatar.ts install <pack>` checks again and copies the pack into NL's avatars folder (`node scripts/avatar.ts where` prints it; `--replace` overwrites an installed pack with the same id). Tell the user to open NL's Settings > Pet, press Reload, choose the mode, and pick the avatar.
+6. **Install it.** `node scripts/avatar.ts install <pack>` checks again and copies the pack into NL's avatars folder (`node scripts/avatar.ts where` prints it; `--replace` overwrites an installed pack with the same id). Tell the user to open NL's Settings > Desktop pet, press Reload, choose the mode, and pick the avatar. For a Live2D avatar, install the runtime too if NL has none (below).
 
 ## Adapting common kinds of art
 
@@ -43,4 +43,10 @@ The scripts need Node 22.18 or later (`node --version`); they use only Node's bu
 
 ## Live2D runtime
 
-Live2D mode also needs the Live2D Cubism runtime (Cubism Core and the Cubism Web Framework), which NL does not ship and a pack cannot contain. For now only development builds of NL load one, from the folder in the `NL_DEV_LIVE2D_RUNTIME` environment variable; released builds wait until Live2D's terms for apps that load any model are settled. Settings > Pet says whether this NL can show Live2D. Tell the user when you import a Live2D model: if their NL cannot show it yet, a light rendition of the same character is what the pet can show meanwhile.
+Live2D mode also needs the Live2D Cubism runtime, which NL does not ship and a pack cannot contain: the user brings it, and you install it once.
+
+1. **Get it from the user.** Ask where their copy is, or point them to Live2D's Cubism SDK for Web on live2d.com, which they download and accept themselves; do not download it for them. A runtime folder holds Cubism Core (`live2dcubismcore.min.js`, from the SDK's `Core` folder), a build of the Cubism Web Framework as one script, `cubism-framework.js`, that defines the global `CubismFw` with `CubismFramework`, `Option`, `LogLevel`, `CubismModelSettingJson`, `CubismUserModel`, and `CubismMatrix44`, and the framework's WebGL shaders in `shaders/` (the SDK's `Framework/Shaders/WebGL` files). Keep the license texts beside them.
+2. **Build the framework script** when the user has only the SDK: bundle the framework's TypeScript into one IIFE named `CubismFw` that exports the six names above, for example with esbuild (`--bundle --format=iife --global-name=CubismFw`) from an entry file that re-exports them. The Core version must match the framework's: the SDK's own `Core` folder, not an older one from a CDN.
+3. **Install it.** `node scripts/avatar.ts runtime <folder>` checks that both scripts and the shaders are there and copies them into NL's runtime folder (`node scripts/avatar.ts where` prints it), replacing an older runtime. Tell the user to open Settings > Desktop pet in NL and press Reload.
+
+Settings > Desktop pet says when no runtime is installed and opens its folder. Until one is, a Live2D avatar shows its light rendition, or the ball, so a light rendition of the same character is worth making too.

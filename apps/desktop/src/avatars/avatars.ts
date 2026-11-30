@@ -12,7 +12,7 @@ import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { checkManifest, type AvatarManifest, type Issue } from "@nl/avatar-skill/format";
 
 /** Whether this build can show Live2D avatars, and why not (avatars.rs, `Live2D`). */
-export type Live2DStatus = "ready" | "development" | "no-runtime" | "runtime-refused";
+export type Live2DStatus = "ready" | "development" | "no-runtime";
 
 /** Why a pack folder cannot be used before its manifest is read (avatars.rs, `Problem`). */
 export type PackProblem = "no-manifest" | "manifest-too-large" | "not-utf8" | "too-large" | "too-many-files" | "unreadable";
@@ -36,6 +36,8 @@ export interface AvatarList {
   folder: string;
   avatars: AvatarEntry[];
   live2d: Live2DStatus;
+  /** Where the user installs the Live2D runtime, which NL never ships. */
+  runtimeFolder: string;
 }
 
 /** Why an installed avatar cannot be shown. */
@@ -85,6 +87,11 @@ export async function loadAvatars(): Promise<AvatarList | null> {
 
 export async function openAvatarsFolder(): Promise<void> {
   if (isTauri()) await invoke("open_avatars_folder");
+}
+
+/** Opens the folder the Live2D runtime goes in, creating it first. */
+export async function openRuntimeFolder(): Promise<void> {
+  if (isTauri()) await invoke("open_runtime_folder");
 }
 
 /**

@@ -1,13 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeSource } from "../conversation/fake";
 import { sessionMenu } from "../conversation/sessionMenu";
 import { I18nProvider } from "../i18n/I18n";
 import { en } from "../i18n/messages";
 import { Sidebar } from "./Sidebar";
 
-function renderSidebar(source = createFakeSource("en"), onSelect = vi.fn(), onScreen = vi.fn(), onSettings = vi.fn()) {
+function renderSidebar(source = createFakeSource("en"), onSelect = vi.fn(), onScreen = vi.fn(), onSettings = vi.fn(), onNewSession = vi.fn()) {
   render(
     <I18nProvider initial="en">
       <Sidebar
@@ -17,23 +17,66 @@ function renderSidebar(source = createFakeSource("en"), onSelect = vi.fn(), onSc
         onSelect={onSelect}
         onScreen={onScreen}
         menuFor={(id) => sessionMenu(source, en, id, { open: onSelect, settings: onSettings })}
+        onNewSession={onNewSession}
+        deviceName="My laptop"
       />
     </I18nProvider>,
   );
-  return { onSelect, onScreen, onSettings };
+  return { onSelect, onScreen, onSettings, onNewSession };
 }
 
+const groupNames = () => screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+
 describe("Sidebar", () => {
-  it("lists shared sessions, then device sessions under each device, this one first", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("lists shared sessions, then a group for each device, this one first", () => {
     renderSidebar();
     const shared = screen.getByRole("region", { name: en.sidebar.shared });
     expect(within(shared).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      expect.stringContaining(en.sidebar.shared),
       expect.stringContaining("Errands this week"),
       expect.stringContaining("Last month's bills"),
     ]);
-    const devices = screen.getByRole("region", { name: en.sidebar.devices });
-    const headings = within(devices).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
-    expect(headings).toEqual([`My laptop${en.sidebar.thisDevice}`, "Study desktop", "Home server", `Phone${en.sidebar.offline}`]);
+    expect(groupNames()).toEqual([en.sidebar.shared, `My laptop${en.sidebar.thisDevice}`, "Study desktop", "Home server", `Phone${en.sidebar.offline}`]);
+  });
+
+  it("starts a new session from the top of the sidebar", async () => {
+    const user = userEvent.setup();
+    const { onNewSession } = renderSidebar();
+    await user.click(screen.getByRole("button", { name: en.titlebar.newSession }));
+    expect(onNewSession).toHaveBeenCalledWith("shared");
+  });
+
+  it("folds a group, counting its sessions, and remembers it", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+    await user.click(screen.getByRole("button", { name: en.sidebar.fold(en.sidebar.shared) }));
+    const unfold = screen.getByRole("button", { name: en.sidebar.unfold(en.sidebar.shared) });
+    expect(unfold.getAttribute("aria-expanded")).toBe("false");
+    expect(unfold.textContent).toContain("2");
+    expect(screen.queryByRole("button", { name: /^Errands this week/ })).toBeNull();
+    cleanup();
+    renderSidebar();
+    expect(screen.getByRole("button", { name: en.sidebar.unfold(en.sidebar.shared) })).toBeTruthy();
+    // A search looks inside folded groups.
+    await user.type(screen.getByRole("searchbox", { name: en.sidebar.search }), "bills");
+    expect(screen.getByRole("button", { name: /^Last month's bills/ })).toBeTruthy();
+  });
+
+  it("moves a group from its heading's menu, and remembers the order", async () => {
+    const user = userEvent.setup();
+    renderSidebar();
+    fireEvent.contextMenu(screen.getByRole("button", { name: en.sidebar.fold("Study desktop") }));
+    const menu = await screen.findByRole("menu");
+    await user.click(within(menu).getByRole("menuitem", { name: en.sidebar.moveUp }));
+    expect(groupNames()[1]).toBe("Study desktop");
+    fireEvent.contextMenu(screen.getByRole("button", { name: en.sidebar.fold(en.sidebar.shared) }));
+    expect((await screen.findByRole("menuitem", { name: en.sidebar.moveUp })).getAttribute("aria-disabled")).toBe("true");
+    await user.keyboard("{Escape}");
+    cleanup();
+    renderSidebar();
+    expect(groupNames().slice(0, 3)).toEqual([en.sidebar.shared, "Study desktop", `My laptop${en.sidebar.thisDevice}`]);
   });
 
   it("gives each session one status line, with the archive countdown when idle and where a task came from", () => {

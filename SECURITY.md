@@ -31,7 +31,7 @@ This policy covers the code in this repository and the release artifacts built f
 
 - the gateway's login, API key storage, and relay, where a flaw could expose one user's keys or devices to another;
 - the protocol and transport between nodes, including message parsing on the ESP32;
-- asset pack handling, such as path traversal, oversized packs, or a runtime pack that does not match its pinned digest;
+- asset pack handling, such as path traversal, oversized packs, or a code avatar that gets out of its sandbox;
 - the desktop app's webview isolation, including content security policy and Tauri permission bypasses;
 - the release pipeline, such as artifacts that do not match their checksums or provenance attestations.
 

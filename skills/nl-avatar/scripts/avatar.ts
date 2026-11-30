@@ -7,20 +7,23 @@
  *   node scripts/avatar.ts check <folder>        check a pack; add --json for machine-readable output
  *   node scripts/avatar.ts install <folder>      check, then copy into NL's avatars folder
  *                                                (--to <avatars folder>, --replace)
- *   node scripts/avatar.ts where                 print NL's avatars folder on this computer
+ *   node scripts/avatar.ts runtime <folder>      install the Live2D runtime the user brings
+ *                                                (--to <runtime folder>)
+ *   node scripts/avatar.ts where                 print NL's avatars and runtime folders on this computer
  *
  * Exit codes: 0 success, 1 the pack has errors, 2 wrong usage or a failure
  * to read or write files.
  */
 
 import { existsSync, statSync } from "node:fs";
-import { checkFolder, defaultAvatarsFolder, inspectFolder, installFolder, InstallError } from "./lib/pack.ts";
+import { checkFolder, defaultAvatarsFolder, defaultRuntimeFolder, inspectFolder, installFolder, installRuntime, InstallError } from "./lib/pack.ts";
 import type { Issue } from "./lib/format.ts";
 
 const USAGE = `Usage:
   node avatar.ts inspect <folder>
   node avatar.ts check <folder> [--json]
   node avatar.ts install <folder> [--to <avatars folder>] [--replace]
+  node avatar.ts runtime <folder> [--to <runtime folder>]
   node avatar.ts where`;
 
 function fail(message: string): never {
@@ -66,7 +69,7 @@ try {
       try {
         const installed = installFolder(folder, target.replace(/[\\/]+$/, ""), { replace: args.includes("--replace") });
         printIssues(installed.result.issues);
-        console.log(`Installed "${installed.id}" at ${installed.path}. In NL, open Settings > Pet and press Reload if the list is open.`);
+        console.log(`Installed "${installed.id}" at ${installed.path}. In NL, open Settings > Desktop pet and press Reload if the list is open.`);
       } catch (error) {
         if (!(error instanceof InstallError)) throw error;
         printIssues(error.result.issues);
@@ -75,8 +78,23 @@ try {
       }
       break;
     }
+    case "runtime": {
+      const to = args.indexOf("--to");
+      const target = to >= 0 ? args[to + 1] : defaultRuntimeFolder();
+      if (!target) fail(USAGE);
+      const folder = folderArgument(args.filter((_, index) => index !== to + 1 || to < 0));
+      try {
+        const installed = installRuntime(folder, target.replace(/[\\/]+$/, ""));
+        console.log(`Installed the Live2D runtime (${installed.files.length} files) at ${installed.path}. In NL, open Settings > Desktop pet and press Reload.`);
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+      break;
+    }
     case "where": {
-      console.log(defaultAvatarsFolder());
+      console.log(`avatars: ${defaultAvatarsFolder()}`);
+      console.log(`Live2D runtime: ${defaultRuntimeFolder()}`);
       break;
     }
     default:

@@ -18,6 +18,7 @@ function Settings({
   onPet = vi.fn(),
   initialPet = DEFAULT_PET,
   onNotifyMessages = vi.fn(),
+  onOpenRuntimeFolder = vi.fn(),
 }) {
   const [notifyMessages, setNotifyMessages] = useState(true);
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
@@ -49,6 +50,7 @@ function Settings({
         avatars={avatars}
         onReloadAvatars={() => {}}
         onOpenAvatarsFolder={() => {}}
+        onOpenRuntimeFolder={onOpenRuntimeFolder}
       />
     </I18nProvider>
   );
@@ -170,12 +172,13 @@ const misnamed = entry("old-name", { nlAvatar: 1, id: "new-name", name: "Misname
 const empty = entry("empty", "", [], { manifest: null, files: [], problem: "no-manifest" });
 
 const folder = "C:\\Users\\someone\\AppData\\Local\\dev.nailongmeow.nl\\avatars";
+const runtimeFolder = "C:\\Users\\someone\\AppData\\Local\\dev.nailongmeow.nl\\live2d-runtime";
 
 describe("SettingsScreen's pet section", () => {
   it("offers the ball and every light avatar in light mode, and shows why others cannot be used", async () => {
     const user = userEvent.setup();
     const onPet = vi.fn();
-    render(<Settings onPet={onPet} avatars={{ folder, avatars: [lightOnly, both, broken, misnamed, empty], live2d: "no-runtime" }} />);
+    render(<Settings onPet={onPet} avatars={{ folder, runtimeFolder, avatars: [lightOnly, both, broken, misnamed, empty], live2d: "no-runtime" }} />);
     const list = screen.getByRole("radiogroup", { name: en.settings.pet.avatar });
     const radios = within(list).getAllByRole("radio");
     expect(radios).toHaveLength(6);
@@ -195,7 +198,7 @@ describe("SettingsScreen's pet section", () => {
 
   it("lists code avatars in light mode, tagged as code, and not in Live2D mode", async () => {
     const user = userEvent.setup();
-    render(<Settings onPet={vi.fn()} avatars={{ folder, avatars: [coded, both], live2d: "ready" }} />);
+    render(<Settings onPet={vi.fn()} avatars={{ folder, runtimeFolder, avatars: [coded, both], live2d: "ready" }} />);
     const list = () => screen.getByRole("radiogroup", { name: en.settings.pet.avatar });
     const orb = within(list()).getByRole("radio", { name: /Orb/ }).closest("label");
     expect(orb?.textContent).toContain(en.settings.pet.renditions.code);
@@ -204,13 +207,17 @@ describe("SettingsScreen's pet section", () => {
     expect(within(list()).queryByRole("radio", { name: /Orb/ })).toBeNull();
   });
 
-  it("lists Live2D avatars in Live2D mode and says when this build cannot show them", async () => {
+  it("lists Live2D avatars in Live2D mode, and says where the runtime goes when none is installed", async () => {
     const user = userEvent.setup();
     const onPet = vi.fn();
-    render(<Settings onPet={onPet} avatars={{ folder, avatars: [lightOnly, both], live2d: "no-runtime" }} />);
+    const onOpenRuntimeFolder = vi.fn();
+    render(<Settings onPet={onPet} onOpenRuntimeFolder={onOpenRuntimeFolder} avatars={{ folder, runtimeFolder, avatars: [lightOnly, both], live2d: "no-runtime" }} />);
     await user.click(within(screen.getByRole("radiogroup", { name: en.settings.pet.mode })).getByRole("radio", { name: "Live2D" }));
     expect(onPet).toHaveBeenLastCalledWith({ ...DEFAULT_PET, mode: "live2d" });
     expect(screen.getByText(en.settings.pet.live2dStatus["no-runtime"])).toBeTruthy();
+    expect(screen.getByText(runtimeFolder)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: en.settings.pet.runtimeFolder }));
+    expect(onOpenRuntimeFolder).toHaveBeenCalledOnce();
     const list = screen.getByRole("radiogroup", { name: en.settings.pet.avatar });
     expect(within(list).getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([expect.stringContaining("Whale")]);
     await user.click(within(list).getByRole("radio", { name: /Whale/ }));
@@ -218,13 +225,14 @@ describe("SettingsScreen's pet section", () => {
   });
 
   it("says nothing about the runtime when Live2D can show", () => {
-    render(<Settings avatars={{ folder, avatars: [both], live2d: "ready" }} initialPet={{ ...DEFAULT_PET, mode: "live2d", live2d: "whale" }} />);
+    render(<Settings avatars={{ folder, runtimeFolder, avatars: [both], live2d: "ready" }} initialPet={{ ...DEFAULT_PET, mode: "live2d", live2d: "whale" }} />);
     for (const text of Object.values(en.settings.pet.live2dStatus).filter(Boolean)) expect(screen.queryByText(text)).toBeNull();
+    expect(screen.queryByRole("button", { name: en.settings.pet.runtimeFolder })).toBeNull();
     expect(within(screen.getByRole("radiogroup", { name: en.settings.pet.avatar })).getByRole("radio", { name: /Whale/ })).toHaveProperty("checked", true);
   });
 
   it("shows how to import with an AI agent", () => {
-    render(<Settings avatars={{ folder, avatars: [], live2d: "no-runtime" }} />);
+    render(<Settings avatars={{ folder, runtimeFolder, avatars: [], live2d: "no-runtime" }} />);
     expect(screen.getByText(en.settings.pet.empty)).toBeTruthy();
     expect(screen.getByText(SKILL_COMMAND)).toBeTruthy();
     expect(SKILL_COMMAND).toBe("npx skills add NaiLongMeow/NL --skill nl-avatar");
@@ -244,7 +252,7 @@ describe("SettingsScreen's pet section", () => {
   it("hides and shows the pet", async () => {
     const user = userEvent.setup();
     const onPet = vi.fn();
-    render(<Settings onPet={onPet} avatars={{ folder, avatars: [], live2d: "no-runtime" }} />);
+    render(<Settings onPet={onPet} avatars={{ folder, runtimeFolder, avatars: [], live2d: "no-runtime" }} />);
     const show = screen.getByRole("switch", { name: en.settings.pet.show });
     expect(show.getAttribute("aria-checked")).toBe("true");
     await user.click(show);

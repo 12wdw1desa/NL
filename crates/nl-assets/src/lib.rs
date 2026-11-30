@@ -21,11 +21,11 @@
 //! (apps/desktop/src-tauri/src/avatars.rs). Nothing from an avatar pack runs
 //! with the app's own rights.
 //!
-//! A **runtime pack** holds the code that does run with the app's rights
-//! (Cubism Core, the Cubism Web Framework, shaders). NL never ships it
-//! (Cubism Core is proprietary), and a release accepts only a runtime whose
-//! [`runtime_digest`] it pins, so no such code reaches the renderer unless
-//! the release vouches for it.
+//! The **Live2D runtime** holds the code that does run with the app's
+//! rights (Cubism Core, the Cubism Web Framework, shaders). NL never ships
+//! it (Cubism Core is proprietary): *(user, 2026-11-30)* the user installs
+//! it, and only the kinds of file a runtime holds are ever served from its
+//! folder ([`is_runtime_file`]).
 //!
 //! Every client runs these same checks: the desktop app, the Flutter apps,
 //! and `nl-node` when it stores packs for other devices.
@@ -35,7 +35,6 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 
 /// The file rules shared with the `nl-avatar` skill's checker.
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -66,9 +65,9 @@ pub fn rules() -> &'static Rules {
     })
 }
 
-/// Extensions a runtime pack may hold: Cubism Core and the Cubism Web
-/// Framework (JavaScript, Core with its WebAssembly inside), the framework's
-/// WebGL shaders, and their license texts.
+/// Extensions the Live2D runtime's folder may serve: Cubism Core and the
+/// Cubism Web Framework (JavaScript, Core with its WebAssembly inside), the
+/// framework's WebGL shaders, and their license texts.
 pub const RUNTIME_EXTENSIONS: &[&str] = &["js", "frag", "vert", "txt", "md"];
 
 /// One file inside a pack, as listed by whoever unpacked or read it.
@@ -190,7 +189,7 @@ pub fn is_allowed_file(path: &str) -> bool {
     is_safe_path(path) && has_extension(path, &rules().extensions)
 }
 
-/// Whether a runtime pack may hold a file at `path`.
+/// Whether the Live2D runtime's folder may serve a file at `path`.
 pub fn is_runtime_file(path: &str) -> bool {
     is_safe_path(path) && has_extension(path, RUNTIME_EXTENSIONS)
 }
@@ -304,57 +303,10 @@ fn walk(
     Ok(())
 }
 
-/// Digest that identifies a runtime pack's exact contents.
-///
-/// SHA-256 over the lines `"{path}\0{sha256 hex}\n"` sorted by path. Hashing
-/// the per-file digests rather than the archive makes the result independent
-/// of zip compression, timestamps, and entry order, so the same files always
-/// give the same digest no matter who built the archive.
-pub fn runtime_digest(files: &[PackFile]) -> [u8; 32] {
-    let mut sorted: Vec<&PackFile> = files.iter().collect();
-    sorted.sort_by(|a, b| a.path.cmp(&b.path));
-    let mut hasher = Sha256::new();
-    for file in sorted {
-        hasher.update(file.path.as_bytes());
-        hasher.update(b"\0");
-        hasher.update(to_hex(&file.sha256).as_bytes());
-        hasher.update(b"\n");
-    }
-    hasher.finalize().into()
-}
-
-/// Reads and hashes the runtime files under `dir`, for [`runtime_digest`].
-/// Links and files a runtime may not hold are left out, and so do not count
-/// towards the digest; they are never served either.
-pub fn hash_runtime_dir(dir: &Path) -> io::Result<Vec<PackFile>> {
-    let scan = scan_dir(dir, is_runtime_file, 256)?;
-    scan.files
-        .into_iter()
-        .map(|file| {
-            let bytes = std::fs::read(dir.join(&file.path))?;
-            Ok(PackFile {
-                path: file.path,
-                size: bytes.len() as u64,
-                sha256: Sha256::digest(&bytes).into(),
-            })
-        })
-        .collect()
-}
-
-/// Lowercase hex encoding, used for digests in manifests and logs.
-pub fn to_hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        out.push(DIGITS[usize::from(byte >> 4)] as char);
-        out.push(DIGITS[usize::from(byte & 0x0f)] as char);
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sha2::{Digest, Sha256};
     use std::path::PathBuf;
 
     fn file(path: &str, size: u64) -> PackFile {
@@ -599,48 +551,13 @@ mod tests {
     }
 
     #[test]
-    fn runtime_digest_ignores_listing_order() {
-        let a = [file("runtime/core.js", 1), file("runtime/framework.js", 1)];
-        let b = [a[1].clone(), a[0].clone()];
-        assert_eq!(runtime_digest(&a), runtime_digest(&b));
-    }
-
-    #[test]
-    fn runtime_digest_changes_when_any_file_changes() {
-        let original = [file("runtime/core.js", 1)];
-        let mut tampered = original.clone();
-        tampered[0].sha256[0] ^= 1;
-        assert_ne!(runtime_digest(&original), runtime_digest(&tampered));
-    }
-
-    #[test]
-    fn runtime_digest_matches_documented_recipe() {
-        // Recompute the recipe by hand to pin the exact byte format, since other
-        // tools (pack builders, release scripts) must reproduce it.
-        let files = [file("b", 1), file("a", 1)];
-        let mut expected = Sha256::new();
-        for f in [&files[1], &files[0]] {
-            expected.update(format!("{}\0{}\n", f.path, to_hex(&f.sha256)).as_bytes());
-        }
-        let expected: [u8; 32] = expected.finalize().into();
-        assert_eq!(runtime_digest(&files), expected);
-    }
-
-    #[test]
-    fn hashing_a_runtime_folder_covers_its_runtime_files_only() {
+    fn scanning_a_runtime_folder_lists_its_runtime_files_only() {
         let folder = TempFolder::new("runtime");
         folder.write("live2dcubismcore.min.js", b"core");
         folder.write("shaders/a.frag", b"frag");
         folder.write("notes.png", b"not runtime");
-        let files = hash_runtime_dir(&folder.0).unwrap();
-        let paths: Vec<_> = files.iter().map(|f| f.path.as_str()).collect();
+        let scan = scan_dir(&folder.0, is_runtime_file, 256).unwrap();
+        let paths: Vec<_> = scan.files.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(paths, ["live2dcubismcore.min.js", "shaders/a.frag"]);
-        let expected: [u8; 32] = Sha256::digest(b"core").into();
-        assert_eq!(files[0].sha256, expected);
-    }
-
-    #[test]
-    fn hex_encoding_is_lowercase_and_padded() {
-        assert_eq!(to_hex(&[0x00, 0x0f, 0xab, 0xff]), "000fabff");
     }
 }

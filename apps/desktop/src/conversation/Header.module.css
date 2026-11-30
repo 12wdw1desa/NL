@@ -96,17 +96,16 @@
   gap: var(--nl-space-3);
 }
 
-/* Narrow windows keep the switches and drop the chips first, then the title. */
-@container (max-width: 620px) {
+/* Narrow windows drop the chips first, then the title. */
+@container (max-width: 560px) {
   .chip,
   .from {
     display: none;
   }
 }
 
-@container (max-width: 470px) {
-  .title,
-  .acceptTasks {
+@container (max-width: 380px) {
+  .title {
     display: none;
   }
 }

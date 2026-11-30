@@ -45,4 +45,4 @@ NL 只在沙箱里运行形象的代码。它能在桌宠窗口里绘制、读�
 
 ## Live2D
 
-Live2D 模型需要 Live2D Cubism 运行库，而 Live2D 的许可不允许 NL 随附它。对于能加载任意模型的应用（“扩展性应用”），Live2D 要求发布前取得其批准，所以 NL 的正式版暂时不显示 Live2D；在此之前，会改为显示该形象在轻量模式下的样子，或小球。开发者可以在开发版中把 `NL_DEV_LIVE2D_RUNTIME` 指向一个运行库文件夹来试用 Live2D。
+Live2D 模型需要 Live2D Cubism 运行库，NL 不自带：由你从 Live2D 的 Cubism SDK for Web 获取，装一次即可。最省事的办法是交给 AI 助手：`nl-avatar` skill 知道运行库文件夹里要放什么，并会替你装好。也可以自己把 `live2dcubismcore.min.js`、`cubism-framework.js`（Cubism Web Framework 的构建产物）和 `shaders` 文件夹放进设置 > 桌宠里“打开运行库文件夹”打开的文件夹，再点“重新加载”。装好之前，Live2D 形象会显示它在轻量模式下的样子，或小球。开发者也可以在开发版中把 `NL_DEV_LIVE2D_RUNTIME` 指向一个运行库文件夹。

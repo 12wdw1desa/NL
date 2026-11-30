@@ -3,22 +3,22 @@
  * sections 4.9 and 5): the character with its "AI" tag (product rule 5) and
  * current cue, the session's title, its kind (shared, or the device it
  * belongs to), the session a dispatched task came from or the one it
- * branched or carried on from, the Accept tasks and Show work switches, End
- * session, and a menu with the session's actions (section 4.15), Export as
- * JSONL, and developer details.
+ * branched or carried on from, End session, and a menu with the session's
+ * actions (section 4.15), Show work and Accept tasks as checkable items
+ * (user, 2026-11-30: not as switches in the title bar), Export as JSONL, and
+ * developer details.
  *
  * The title bar is a drag region, so every control here is a button or a
  * switch, which the title bar's CSS marks as not draggable.
  */
 
-import { Code, CircleStop, CornerDownRight, Download, Ellipsis, GitBranch, Laptop, MessageSquarePlus, Users } from "lucide-react";
+import { Code, CircleStop, CornerDownRight, Download, Ellipsis, GitBranch, Inbox, Laptop, ListTree, MessageSquarePlus, Users } from "lucide-react";
 import { DropdownMenu, Tooltip } from "radix-ui";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n/I18n";
 import { Avatar } from "../ui/Avatar";
 import { IconButton } from "../ui/Button";
 import { DropdownEntries, menuStyles, type MenuEntry } from "../ui/Menu";
-import { Switch } from "../ui/Switch";
 import { characterState, type Conversation, type View } from "./model";
 import type { SessionSource } from "./source";
 import styles from "./Header.module.css";
@@ -91,16 +91,6 @@ export function Header({ source, conversation, view, onViewChange, developerDeta
       </div>
       <div className={styles.actions}>
         {live && (
-          <span className={styles.acceptTasks} title={t.header.acceptTasksHint}>
-            <Switch
-              label={t.header.acceptTasks}
-              checked={conversation.acceptsTasks}
-              onChange={(on) => source.setAcceptsTasks(conversation.id, on)}
-            />
-          </span>
-        )}
-        <Switch label={t.header.showWork} checked={view === "full"} onChange={(on) => onViewChange(on ? "full" : "chat")} />
-        {live && (
           <IconButton label={t.header.endSession} size="sm" onClick={() => source.end(conversation.id)}>
             <CircleStop />
           </IconButton>
@@ -115,6 +105,28 @@ export function Header({ source, conversation, view, onViewChange, developerDeta
             <DropdownMenu.Content className={menuStyles.menu} align="end" sideOffset={6}>
               <DropdownEntries entries={menu} />
               {menu.length > 0 && <DropdownMenu.Separator className={menuStyles.separator} />}
+              <DropdownMenu.CheckboxItem
+                className={menuStyles.item}
+                checked={view === "full"}
+                onCheckedChange={(on) => onViewChange(on ? "full" : "chat")}
+              >
+                <ListTree />
+                <span>{t.header.showWork}</span>
+                <DropdownMenu.ItemIndicator className={menuStyles.check}>✓</DropdownMenu.ItemIndicator>
+              </DropdownMenu.CheckboxItem>
+              {live && (
+                <DropdownMenu.CheckboxItem
+                  className={menuStyles.item}
+                  checked={conversation.acceptsTasks}
+                  onCheckedChange={(on) => source.setAcceptsTasks(conversation.id, on)}
+                  title={t.header.acceptTasksHint}
+                >
+                  <Inbox />
+                  <span>{t.header.acceptTasks}</span>
+                  <DropdownMenu.ItemIndicator className={menuStyles.check}>✓</DropdownMenu.ItemIndicator>
+                </DropdownMenu.CheckboxItem>
+              )}
+              <DropdownMenu.Separator className={menuStyles.separator} />
               <DropdownMenu.Item className={menuStyles.item}>
                 <Download />
                 <span>{t.header.exportJsonl}</span>

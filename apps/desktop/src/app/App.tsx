@@ -18,7 +18,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Tooltip } from "radix-ui";
 import { ArchiveScreen } from "../archive/ArchiveScreen";
-import { loadAvatars, openAvatarsFolder, type AvatarList } from "../avatars/avatars";
+import { loadAvatars, openAvatarsFolder, openRuntimeFolder, type AvatarList } from "../avatars/avatars";
 import { ConversationScreen } from "../conversation/ConversationScreen";
 import { DEFAULT_IDLE_LIMIT, createFakeSource } from "../conversation/fake";
 import { Header } from "../conversation/Header";
@@ -225,6 +225,7 @@ function MainWindow() {
           avatars={avatars}
           onReloadAvatars={reloadAvatars}
           onOpenAvatarsFolder={() => void openAvatarsFolder()}
+          onOpenRuntimeFolder={() => void openRuntimeFolder()}
         />
       );
       break;
@@ -268,6 +269,8 @@ function MainWindow() {
             onSelect={openSession}
             onScreen={(next) => setScreen(next)}
             menuFor={menuFor}
+            onNewSession={newSession}
+            deviceName={self?.name ?? ""}
           />
         )}
         {main}

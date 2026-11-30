@@ -1,6 +1,17 @@
 import { existsSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { APP_IDENTIFIER, caseClashes, checkFolder, defaultAvatarsFolder, inspectFolder, installFolder, InstallError, listFolder } from "../scripts/lib/pack.ts";
+import {
+  APP_IDENTIFIER,
+  caseClashes,
+  checkFolder,
+  defaultAvatarsFolder,
+  defaultRuntimeFolder,
+  inspectFolder,
+  installFolder,
+  installRuntime,
+  InstallError,
+  listFolder,
+} from "../scripts/lib/pack.ts";
 import { gif, live2dFiles, moc3, png, removeFolder, writePack } from "./fixtures.ts";
 
 const folders: string[] = [];
@@ -180,6 +191,39 @@ describe("installFolder", () => {
   });
 });
 
+describe("installRuntime", () => {
+  const runtime = (extra: Parameters<typeof writePack>[0] = {}) =>
+    pack({
+      "live2dcubismcore.min.js": "core",
+      "cubism-framework.js": "var CubismFw = {};",
+      "shaders/vertshadersrc.vert": "vert",
+      "shaders/fragshadersrccopy.frag": "frag",
+      "LICENSE.md": "license",
+      ...extra,
+    });
+
+  it("copies the runtime's files, and only those, replacing an older runtime whole", () => {
+    const home = pack({});
+    const target = `${home}/live2d-runtime`;
+    const installed = installRuntime(runtime({ "notes.png": "not runtime", "run.exe": "no" }), target);
+    expect(installed.files).toEqual(["LICENSE.md", "cubism-framework.js", "live2dcubismcore.min.js", "shaders/fragshadersrccopy.frag", "shaders/vertshadersrc.vert"]);
+    expect(readdirSync(target).sort()).toEqual(["LICENSE.md", "cubism-framework.js", "live2dcubismcore.min.js", "shaders"]);
+
+    installRuntime(pack({ "live2dcubismcore.min.js": "core 2", "cubism-framework.js": "fw 2", "shaders/a.frag": "frag" }), target);
+    expect(readFileSync(`${target}/live2dcubismcore.min.js`, "utf8")).toBe("core 2");
+    expect(existsSync(`${target}/LICENSE.md`)).toBe(false);
+    // No staging or replaced copies are left behind.
+    expect(readdirSync(home)).toEqual(["live2d-runtime"]);
+  });
+
+  it("refuses a folder that is not a runtime", () => {
+    const target = `${pack({})}/live2d-runtime`;
+    expect(() => installRuntime(pack({ "cubism-framework.js": "fw", "shaders/a.frag": "frag" }), target)).toThrow(/live2dcubismcore\.min\.js/);
+    expect(() => installRuntime(pack({ "live2dcubismcore.min.js": "core", "cubism-framework.js": "fw" }), target)).toThrow(/shaders/);
+    expect(existsSync(target)).toBe(false);
+  });
+});
+
 describe("defaultAvatarsFolder", () => {
   it("is the desktop app's local data folder on each system", () => {
     expect(defaultAvatarsFolder("win32", { LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" }, "C:\\Users\\me")).toBe(
@@ -188,6 +232,13 @@ describe("defaultAvatarsFolder", () => {
     expect(defaultAvatarsFolder("darwin", {}, "/Users/me")).toBe("/Users/me/Library/Application Support/dev.nailongmeow.nl/avatars");
     expect(defaultAvatarsFolder("linux", {}, "/home/me")).toBe("/home/me/.local/share/dev.nailongmeow.nl/avatars");
     expect(defaultAvatarsFolder("linux", { XDG_DATA_HOME: "/data" }, "/home/me")).toBe("/data/dev.nailongmeow.nl/avatars");
+  });
+
+  it("keeps the Live2D runtime beside the avatars", () => {
+    expect(defaultRuntimeFolder("win32", { LOCALAPPDATA: "C:\\Users\\someone\\AppData\\Local" }, "C:\\Users\\someone")).toBe(
+      "C:\\Users\\someone\\AppData\\Local\\dev.nailongmeow.nl\\live2d-runtime",
+    );
+    expect(defaultRuntimeFolder("linux", {}, "/home/me")).toBe("/home/me/.local/share/dev.nailongmeow.nl/live2d-runtime");
   });
 
   it("uses the identifier the desktop app is built with", () => {

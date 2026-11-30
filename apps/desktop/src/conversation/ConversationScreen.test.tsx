@@ -58,7 +58,8 @@ describe("ConversationScreen", () => {
     expect(screen.getByRole("button", { name: /Used 3 tools/ })).toBeTruthy();
     expect(screen.getByText(/Saturday looks great/)).toBeTruthy();
 
-    await user.click(screen.getByRole("switch", { name: en.header.showWork }));
+    await user.click(screen.getByRole("button", { name: en.header.more }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: new RegExp(`^${en.header.showWork}`) }));
     expect(screen.queryByText(/trip notes before suggesting/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Used 3 tools/ })).toBeNull();
     expect(screen.getByText(/Saturday looks great/)).toBeTruthy();
@@ -166,8 +167,11 @@ describe("ConversationScreen", () => {
     expect(screen.getByText(en.composer.archived)).toBeTruthy();
     expect(screen.getByText(en.blocks.archivedEnded)).toBeTruthy();
     // Archived sessions take no tasks and cannot be ended again.
-    expect(screen.queryByRole("switch", { name: en.header.acceptTasks })).toBeNull();
     expect(screen.queryByRole("button", { name: en.header.endSession })).toBeNull();
+    await user.click(screen.getByRole("button", { name: en.header.more }));
+    expect(await screen.findByRole("menuitemcheckbox", { name: new RegExp(`^${en.header.showWork}`) })).toBeTruthy();
+    expect(screen.queryByRole("menuitemcheckbox", { name: new RegExp(`^${en.header.acceptTasks}`) })).toBeNull();
+    await user.keyboard("{Escape}");
     await user.click(screen.getAllByRole("button", { name: en.blocks.carryOn })[1]!);
     const carried = onOpenSession.mock.calls[0]![0] as string;
     expect(source.conversation(carried)?.title).toBe("Birthday gift ideas");
@@ -231,11 +235,14 @@ describe("Header", () => {
     const user = userEvent.setup();
     const source = createFakeSource("en");
     render(<Session id="presentation" source={source} />);
-    const accept = screen.getByRole("switch", { name: en.header.acceptTasks });
+    await user.click(screen.getByRole("button", { name: en.header.more }));
+    const accept = await screen.findByRole("menuitemcheckbox", { name: new RegExp(`^${en.header.acceptTasks}`) });
     expect(accept.getAttribute("aria-checked")).toBe("false");
     await user.click(accept);
     expect(source.conversation("presentation")!.acceptsTasks).toBe(true);
-    expect(screen.getByRole("switch", { name: en.header.acceptTasks }).getAttribute("aria-checked")).toBe("true");
+    await user.click(screen.getByRole("button", { name: en.header.more }));
+    expect((await screen.findByRole("menuitemcheckbox", { name: new RegExp(`^${en.header.acceptTasks}`) })).getAttribute("aria-checked")).toBe("true");
+    await user.keyboard("{Escape}");
 
     await user.click(screen.getByRole("button", { name: en.header.endSession }));
     expect(source.conversation("presentation")!.archived).toBe(true);

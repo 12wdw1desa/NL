@@ -8,9 +8,10 @@
  * `app-region: drag` area: pressing on its empty parts moves the window,
  * and every control in it is marked not draggable (TitleBar.module.css).
  *
- * Over the sidebar the bar holds the sidebar toggle and New session; over
- * the session it holds the session's header (passed as children), or the
- * title of the screen that is open.
+ * Over the sidebar the bar holds the sidebar toggle; while the sidebar is
+ * closed, New session too, which otherwise heads the sidebar. Over the
+ * session it holds the session's header (passed as children), or the title
+ * of the screen that is open.
  */
 
 import type { ReactNode } from "react";
@@ -43,41 +44,65 @@ export function TitleBar({ sidebarOpen, onToggleSidebar, onNewSession, deviceNam
         >
           <PanelLeft />
         </IconButton>
-        {sidebarOpen && <span className={styles.brand}>{t.app.name}</span>}
-        <div className={styles.newSession}>
-          <button type="button" className={styles.newMain} onClick={() => onNewSession("shared")}>
-            <SquarePen aria-hidden />
-            <span className={styles.newLabel}>{t.titlebar.newSession}</span>
-          </button>
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <button type="button" className={styles.newMore} aria-label={`${t.titlebar.newSession}…`}>
-                <ChevronDown aria-hidden />
-              </button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content className={styles.menu} align="start" sideOffset={6}>
-                <DropdownMenu.Item className={styles.item} onSelect={() => onNewSession("shared")}>
-                  <Users aria-hidden />
-                  <span className={styles.itemText}>
-                    {t.titlebar.newShared}
-                    <small>{t.titlebar.newSharedHint}</small>
-                  </span>
-                </DropdownMenu.Item>
-                <DropdownMenu.Item className={styles.item} onSelect={() => onNewSession("device")}>
-                  <Laptop aria-hidden />
-                  <span className={styles.itemText}>
-                    {t.titlebar.newDevice(deviceName)}
-                    <small>{t.titlebar.newDeviceHint}</small>
-                  </span>
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        </div>
+        {!sidebarOpen && <NewSession onNewSession={onNewSession} deviceName={deviceName} compact />}
       </div>
       <div className={styles.main}>{children}</div>
     </header>
+  );
+}
+
+/**
+ * New session: starts a shared session, and its menu offers a device
+ * session on this device instead (section 5). `compact` shows the icon
+ * alone, for the title bar while the sidebar is closed.
+ */
+export function NewSession({
+  onNewSession,
+  deviceName,
+  compact = false,
+}: {
+  onNewSession: (kind: SessionKind) => void;
+  deviceName: string;
+  compact?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className={styles.newSession} data-compact={compact || undefined}>
+      <button
+        type="button"
+        className={styles.newMain}
+        aria-label={compact ? t.titlebar.newSession : undefined}
+        onClick={() => onNewSession("shared")}
+      >
+        <SquarePen aria-hidden />
+        {!compact && <span className={styles.newLabel}>{t.titlebar.newSession}</span>}
+      </button>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger asChild>
+          <button type="button" className={styles.newMore} aria-label={`${t.titlebar.newSession}…`}>
+            <ChevronDown aria-hidden />
+          </button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content className={styles.menu} align="start" sideOffset={6}>
+            <DropdownMenu.Item className={styles.item} onSelect={() => onNewSession("shared")}>
+              <Users aria-hidden />
+              <span className={styles.itemText}>
+                {t.titlebar.newShared}
+                <small>{t.titlebar.newSharedHint}</small>
+              </span>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className={styles.item} onSelect={() => onNewSession("device")}>
+              <Laptop aria-hidden />
+              <span className={styles.itemText}>
+                {t.titlebar.newDevice(deviceName)}
+                <small>{t.titlebar.newDeviceHint}</small>
+              </span>
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </div>
   );
 }
 

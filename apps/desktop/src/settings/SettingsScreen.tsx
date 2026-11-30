@@ -49,6 +49,7 @@ interface Props {
   avatars: AvatarList | null;
   onReloadAvatars: () => void;
   onOpenAvatarsFolder: () => void;
+  onOpenRuntimeFolder: () => void;
 }
 
 /** A row of mutually exclusive choices (Radix ToggleGroup: arrow keys move between them). */
@@ -126,6 +127,7 @@ export function SettingsScreen({
   avatars,
   onReloadAvatars,
   onOpenAvatarsFolder,
+  onOpenRuntimeFolder,
 }: Props) {
   const { t, locale, setLocale } = useI18n();
   const themeLabel = useId();
@@ -232,7 +234,14 @@ export function SettingsScreen({
           <p className={styles.hint}>{t.settings.notifications.hint}</p>
         </Section>
 
-        <PetSection pet={pet} onPet={onPet} avatars={avatars} onReload={onReloadAvatars} onOpenFolder={onOpenAvatarsFolder} />
+        <PetSection
+          pet={pet}
+          onPet={onPet}
+          avatars={avatars}
+          onReload={onReloadAvatars}
+          onOpenFolder={onOpenAvatarsFolder}
+          onOpenRuntimeFolder={onOpenRuntimeFolder}
+        />
       </div>
     </main>
   );
@@ -241,7 +250,8 @@ export function SettingsScreen({
 /**
  * The desktop pet (UI design note, section 6): light or Live2D mode, the
  * avatar for that mode, the avatars folder, and how to have an AI agent
- * import art with the nl-avatar skill.
+ * import art with the nl-avatar skill. In Live2D mode without a runtime it
+ * says where the user installs one, since NL never ships it.
  */
 function PetSection({
   pet,
@@ -249,12 +259,14 @@ function PetSection({
   avatars,
   onReload,
   onOpenFolder,
+  onOpenRuntimeFolder,
 }: {
   pet: PetPrefs;
   onPet: (prefs: PetPrefs) => void;
   avatars: AvatarList | null;
   onReload: () => void;
   onOpenFolder: () => void;
+  onOpenRuntimeFolder: () => void;
 }) {
   const { t, locale } = useI18n();
   const texts = t.settings.pet;
@@ -285,9 +297,22 @@ function PetSection({
       <Choice label={texts.mode} value={mode} options={modeOptions} onChange={(next) => onPet({ ...pet, mode: next })} />
       <p className={styles.hint}>{mode === "light" ? texts.lightHint : texts.live2dHint}</p>
       {mode === "live2d" && avatars !== null && live2d !== "ready" && (
-        <p className={styles.notice} data-tone={canShowLive2D(live2d) ? undefined : "warning"}>
-          {texts.live2dStatus[live2d]}
-        </p>
+        <div className={styles.notice} data-tone={canShowLive2D(live2d) ? undefined : "warning"}>
+          <p>{texts.live2dStatus[live2d]}</p>
+          {live2d === "no-runtime" && (
+            <>
+              <div className={styles.customActions}>
+                <Button size="sm" icon={<FolderOpen />} onClick={onOpenRuntimeFolder}>
+                  {texts.runtimeFolder}
+                </Button>
+                <Button size="sm" variant="ghost" icon={<RotateCcw />} onClick={onReload}>
+                  {texts.reload}
+                </Button>
+              </div>
+              <code className={styles.folder}>{avatars.runtimeFolder}</code>
+            </>
+          )}
+        </div>
       )}
 
       <h3 id={avatarLabel} className={styles.label}>

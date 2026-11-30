@@ -1,6 +1,6 @@
 [package]
 name = "nl-assets"
-description = "File rules and checks of NL asset packs: avatar packs and the Live2D runtime pack"
+description = "File rules and checks of NL asset packs: avatar packs and the Live2D runtime"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,4 +9,6 @@ repository.workspace = true
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
 sha2.workspace = true

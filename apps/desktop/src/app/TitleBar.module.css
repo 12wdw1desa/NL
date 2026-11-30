@@ -9,8 +9,10 @@
  *   that corner is visible, so the bar keeps its content out of it.
  *
  * Elsewhere the fallbacks apply. The bar is at least
- * --nl-layout-titlebar-height tall, so that its controls fit when Windows
- * shrinks the buttons of a maximized window.
+ * --nl-layout-titlebar-height (40 px) tall, taller than Windows' caption
+ * buttons (29 px at 150 %, 22 px maximized), which stay at its top: other
+ * apps' bars are about that tall, and a bar only as tall as the buttons
+ * looked cramped (user, 2026-11-30).
  */
 .titlebar {
   --bar: max(var(--titlebar-height, 0px), var(--nl-layout-titlebar-height));
@@ -58,18 +60,11 @@
   background: var(--nl-color-surface-sidebar);
 }
 
-.brand {
-  flex: 1;
-  padding-left: var(--nl-space-1);
-  color: var(--nl-color-ink-secondary);
-  font-weight: var(--nl-font-weight-semibold);
-  letter-spacing: 0.04em;
-}
-
+/* New session, at the top of the sidebar or, icon only, in the bar. */
 .newSession {
   display: flex;
   align-items: center;
-  height: calc(var(--bar) - 8px);
+  height: var(--nl-size-control-sm);
   border-radius: var(--nl-radius-md);
 }
 
@@ -111,10 +106,6 @@
 .newMore svg {
   width: 12px;
   height: 12px;
-}
-
-.side:not([data-open]) .newLabel {
-  display: none;
 }
 
 /*

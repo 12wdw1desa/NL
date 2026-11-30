@@ -66,7 +66,7 @@ NL（NaiLongMeow）是一个开源的分布式 agent harness，以陪伴与娱�
 
 - `NL_DEV_BROWSER_KEYS=1`：保留 webview 的刷新（F5）、开发者工具（F12）和右键菜单；不设置时，所有版本都会关掉它们。
 - `NL_DEV_AVATARS`：额外加入的形象文件夹，多个文件夹的分隔方式与 `PATH` 相同（见[形象](docs/avatars.zh-CN.md)）。
-- `NL_DEV_LIVE2D_RUNTIME`：Live2D Cubism 运行库所在的文件夹，NL 不随附这个运行库。
+- `NL_DEV_LIVE2D_RUNTIME`：Live2D Cubism 运行库所在的文件夹，代替用户自己安装的运行库（NL 不随附运行库）。
 
 固件编译的几点注意：
 

@@ -1,11 +1,11 @@
 ---
 name: distributed-design
-description: Recall before designing or changing anything about sessions (shared, per device, idle archiving, dispatched tasks, checkpoints, rewinding, branches), the session JSONL, memory, compaction, notices, forks, the shared file system, or one node using another node's abilities. This is NL's core feature.
+description: Recall before designing or changing anything about sessions (shared ones at the gateway, per device, idle archiving, dispatched tasks, checkpoints, rewinding, branches), the session JSONL, memory, compaction, notices, forks, the shared file system, or one node using another node's abilities. This is NL's core feature.
 metadata:
   type: project
   scope: The harness on every node and the gateway services behind it
   status: active
-  last_verified: 2026-11-19
+  last_verified: 2026-11-30
 ---
 
 Execution is distributed and memory is central. Every node runs the harness and its own sessions. One shared file system per account, reached through the gateway, holds the memory and the compacts. A conversation is carried from one node to another by memory and a compact, never by copying the transcript. The binding rules are S1 to S9 and M1 to M4 in [[architecture-invariants]]; this entry explains how the parts work together and what was rejected.
@@ -15,7 +15,7 @@ Execution is distributed and memory is central. Every node runs the harness and 
 | Thing | Where | How it moves |
 |---|---|---|
 | Harness loop, sessions, tools, devices | On each node; a node can run several sessions at once | It does not move |
-| Session JSONL, append-only | On the node that ran the session | Not synchronized; it leaves the node only by deliberate upload |
+| Session JSONL, append-only | A device session's on its node; a shared session's at the gateway (user, 2026-11-30) | A device session's is not synchronized and leaves its node only by deliberate upload; a shared session's is read and appended to by whichever device runs its turn |
 | Memory | Files in the account's shared file system | Urgent: pushed at once and injected. Normal: organized at a pause, then a digest at the next turn |
 | Compacts | A read-only folder in the shared file system | Uploaded when a session closes; made by the gateway if the node vanished |
 | The last request of each session | The gateway | Kept automatically as requests pass through the model proxy |
@@ -41,7 +41,9 @@ The user's design of 2026-11-18, given after reviewing the first desktop screens
 - **Accept tasks.** Each session has a setting for whether tasks may be dispatched to it.
 - **Dispatch.** The user can tell one session dozens of things at once. The harness in that session finds the matching sessions, or starts a few new ones, and hands the tasks out. Unlike a sub-agent, which depends on its parent, a dispatched task keeps running in its session after the dispatching session has closed.
 
-The agent's reading, not yet confirmed by the user, and how [docs/design/ui.md](../../docs/design/ui.md) (4.10 to 4.12) draws it: a device session belongs to one device, runs there, and has that device's tools at hand; a shared session belongs to the account, and every device lists it and can open it. Idle means no running turn, task, or approval. A task reports to the user from its own session, and to the dispatcher while that is open. The S8 task, a remote sub-agent nested in its parent, becomes a task dispatched to a session.
+*(user, 2026-11-30)* Where a shared session runs: on the device the user is using it from. Its JSONL lives at the gateway, not on a device, so whichever device the user picks up next carries on the same session. Its tools are mostly remote tools (S8), and the harness tells it which device the user is on now, the one that was woken or typed into, so that it picks that device's tools for anything about "this device".
+
+The agent's reading, and how [docs/design/ui.md](../../docs/design/ui.md) (4.10 to 4.12) draws it: a device session belongs to one device, runs there, and has that device's tools at hand; a shared session belongs to the account, and every device lists it and can open it. The current device reaches the session as a notice appended when it changes (M2), never as an edit of the system prompt. Idle means no running turn, task, or approval. A task reports to the user from its own session, and to the dispatcher while that is open. The S8 task, a remote sub-agent nested in its parent, becomes a task dispatched to a session.
 
 **How to apply:** Design session lists, routing, and tasks around these four points. Do not reintroduce long-lived per-topic sessions or sub-agents that die with their parent for user-facing work.
 
@@ -76,7 +78,7 @@ The agent's design, a proposal that the Stage 3 design note settles:
 - Hiding content from the gateway: end-to-end encryption between nodes, ciphertext-only relaying, key handover approved by an existing device. The gateway is trusted.
 - Replicating session JSONL through the gateway, with gateway-ordered lines and a writer lease per session (the agent's second proposal). JSONL is a local record.
 - CRDTs or merging of divergent histories. A node converses only while connected to the gateway.
-- A whole interactive session running on a remote node with the local node as its screen. Tool calls and tasks are enough.
+- A whole interactive session running on a remote node with the local node as its screen. Tool calls and tasks are enough. A shared session is not this: it runs on the device the user is at, and only its record is kept at the gateway.
 
 ## Open points
 
@@ -87,10 +89,10 @@ These are the agent's assumptions, not user decisions. Settle them in the design
 - Two writers to one memory file are resolved by a version check: the later writer re-reads and retries.
 - A session starts with a snapshot of core memory (an index file and the files it names), in the manner of Claude Code's memory files.
 - How DeepSeek's prefix cache behaves (minimum length, lifetime, scope per key) has not been checked. If the gateway pools upstream keys, a session probably has to stay on one key to keep hitting the cache.
-- Where a shared session runs and how other devices show it. Every device opening one session conflicts with S2 and with the non-goal "a whole interactive session hosted on a remote node", which only the user can lift (ui.md open question 10).
+- For shared sessions: what happens when two devices send to one at the same moment (likely, the gateway lets one device run a turn at a time and queues the other's message); where its tool-output files (M7) are kept, at the gateway beside the JSONL or on the device that ran the call; and how the provider's prefix cache holds when consecutive turns run on different devices (the same gateway key keeps the prefix, so probably well).
 - How dispatch matches tasks to sessions, whether it is a core tool (M6) or a toolset, how results travel (likely notices, S4), and its spending limits (E7) (ui.md open question 11).
-- The format of head records and of a branch's first line; whether the model is told, by a notice, what the steps a rewind left behind changed; whether notices received after a checkpoint are appended again after a rewind (ui.md open question 16); and where a branch of a shared session runs (open question 10).
+- The format of head records and of a branch's first line; whether the model is told, by a notice, what the steps a rewind left behind changed; whether notices received after a checkpoint are appended again after a rewind (ui.md open question 16); and where a branch of a shared session runs (with its source, at the gateway, is the likely answer).
 
-**Evidence:** Discussion with the user over four rounds, 2026-11-16; every item under "What lives where", "The flows", and "Rejected" follows a user statement in that discussion. The section on short-lived sessions follows the user's message of 2026-11-18 reviewing the first desktop screens. The section on checkpoints follows the user's message of 2026-11-19 asking for menus on each control; pi's session format was read the same day in badlogic/pi-mono (MIT), packages/coding-agent/docs/session-format.md and sessions.md.
+**Evidence:** Discussion with the user over four rounds, 2026-11-16; every item under "What lives where", "The flows", and "Rejected" follows a user statement in that discussion. The section on short-lived sessions follows the user's message of 2026-11-18 reviewing the first desktop screens, and where a shared session runs follows the user's answer of 2026-11-30 ("共享会话在当前设备运行，会话JOSNL在网关层，工具基本都是远程工具，同时对当前唤醒设备做提示方便agent选择正确的远程工具用到当前设备工具"). The section on checkpoints follows the user's message of 2026-11-19 asking for menus on each control; pi's session format was read the same day in badlogic/pi-mono (MIT), packages/coding-agent/docs/session-format.md and sessions.md.
 
 **Recheck when:** A stage's design note settles an open point or the session record's format, DeepSeek's caching turns out to work differently, the user changes what is synchronized, or the user confirms or corrects the reading of shared sessions and dispatch.

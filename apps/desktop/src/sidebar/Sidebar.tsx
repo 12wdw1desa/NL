@@ -1,13 +1,14 @@
 /**
- * The main window's sidebar (UI design note, section 5): search, the live
- * sessions, and the other screens. New session sits in the title bar.
+ * The main window's sidebar (UI design note, section 5): a row of actions
+ * (New session for now), search, the live sessions, and the other screens.
  *
  * Sessions are short-lived (section 4.10): the list holds only live ones,
- * in two groups, and an idle session leaves it when it archives itself.
- *
- * - Shared sessions, which every device can open.
- * - Device sessions, under the device each belongs to, this one first; the
- *   sessions of an offline device are dimmed.
+ * and an idle session leaves it when it archives itself. They are in groups:
+ * Shared, the sessions every device can open, then one group per device,
+ * named after it, with an offline device's sessions dimmed. *(user,
+ * 2026-11-30)* A group folds from its heading, which then counts its
+ * sessions, and the heading's menu moves the group up or down; both are
+ * kept on this device (sidebarLayout.ts).
  *
  * Each row shows the title and one status line: what the session is doing,
  * that it waits for approval, for an answer, or for its device, or that it
@@ -17,7 +18,10 @@
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Archive,
+  ChevronDown,
   Brain,
   ChartColumn,
   Laptop,
@@ -32,9 +36,12 @@ import {
   WifiOff,
   Wrench,
 } from "lucide-react";
+import { NewSession } from "../app/TitleBar";
+import type { SessionKind } from "../conversation/model";
 import { useI18n } from "../i18n/I18n";
 import type { Device, SessionSource, SessionSummary } from "../conversation/source";
-import { ContextMenu, type MenuEntry } from "../ui/Menu";
+import { ContextMenu, menuItem, type MenuEntry } from "../ui/Menu";
+import { SHARED, loadLayout, orderGroups, saveLayout, type SidebarLayout } from "./sidebarLayout";
 import styles from "./Sidebar.module.css";
 
 /** The screens of the main window besides a session (section 5). */
@@ -49,6 +56,17 @@ interface Props {
   onScreen: (screen: Screen) => void;
   /** A session's actions, for its row's menu. */
   menuFor: (id: string) => readonly MenuEntry[];
+  onNewSession: (kind: SessionKind) => void;
+  /** This device's name, for New session's device-session choice. */
+  deviceName: string;
+}
+
+/** A group of live sessions: Shared, or one device's. */
+interface Group {
+  key: string;
+  title: string;
+  device?: Device;
+  sessions: SessionSummary[];
 }
 
 const DEVICE_ICONS: Record<Device["type"], ReactNode> = {
@@ -58,19 +76,47 @@ const DEVICE_ICONS: Record<Device["type"], ReactNode> = {
   speaker: <Speaker aria-hidden />,
 };
 
-export function Sidebar({ source, selected, screen, onSelect, onScreen, menuFor }: Props) {
+export function Sidebar({ source, selected, screen, onSelect, onScreen, menuFor, onNewSession, deviceName }: Props) {
   const { t } = useI18n();
   const devices = useSyncExternalStore(source.subscribe, source.devices);
   const list = useSyncExternalStore(source.subscribe, source.list);
   const archive = useSyncExternalStore(source.subscribe, source.archive);
   const [query, setQuery] = useState("");
+  const [layout, setLayout] = useState(loadLayout);
   const needle = query.trim().toLowerCase();
   const matches = (item: SessionSummary) => item.title.toLowerCase().includes(needle);
-  const shared = list.filter((item) => item.kind === "shared" && matches(item));
-  const byDevice = devices
-    .map((device) => ({ device, sessions: list.filter((item) => item.kind === "device" && item.deviceId === device.id && matches(item)) }))
-    .filter((group) => group.sessions.length > 0);
   const current = (id: string) => screen === "session" && id === selected;
+
+  // This device first, then the others as the account lists them.
+  const byDevice = [...devices].sort((a, b) => Number(Boolean(b.self)) - Number(Boolean(a.self)));
+  const all: Group[] = [
+    { key: SHARED, title: t.sidebar.shared, sessions: list.filter((item) => item.kind === "shared" && matches(item)) },
+    ...byDevice.map((device) => ({
+      key: device.id,
+      title: device.name,
+      device,
+      sessions: list.filter((item) => item.kind === "device" && item.deviceId === device.id && matches(item)),
+    })),
+  ];
+  const order = orderGroups(all.map((group) => group.key), layout.order);
+  const groups = order.map((key) => all.find((group) => group.key === key)!).filter((group) => group.sessions.length > 0);
+  const change = (next: SidebarLayout) => {
+    saveLayout(next);
+    setLayout(next);
+  };
+  const toggle = (key: string) =>
+    change({ ...layout, folded: layout.folded.includes(key) ? layout.folded.filter((k) => k !== key) : [...layout.folded, key] });
+  // Moving swaps a group with its visible neighbour; groups with nothing to show keep their places.
+  const move = (key: string, by: -1 | 1) => {
+    const visible = groups.map((group) => group.key);
+    const other = visible[visible.indexOf(key) + by];
+    if (other === undefined) return;
+    const next = [...order];
+    const a = next.indexOf(key);
+    const b = next.indexOf(other);
+    [next[a], next[b]] = [next[b]!, next[a]!];
+    change({ ...layout, order: next });
+  };
 
   const nav: Array<{ screen: Screen; label: string; icon: ReactNode; count?: number }> = [
     { screen: "archive", label: t.sidebar.archive, icon: <Archive aria-hidden />, count: archive.length },
@@ -83,6 +129,9 @@ export function Sidebar({ source, selected, screen, onSelect, onScreen, menuFor 
 
   return (
     <nav className={styles.sidebar} aria-label={t.sidebar.label}>
+      <div className={styles.actions}>
+        <NewSession onNewSession={onNewSession} deviceName={deviceName} />
+      </div>
       <div className={styles.top}>
         <label className={styles.search}>
           <Search aria-hidden />
@@ -97,33 +146,37 @@ export function Sidebar({ source, selected, screen, onSelect, onScreen, menuFor 
         </label>
       </div>
       <div className={styles.list}>
-        {shared.length > 0 && (
-          <section className={styles.group} aria-label={t.sidebar.shared}>
-            <h2 className={styles.heading}>{t.sidebar.shared}</h2>
-            <ul>
-              {shared.map((item) => (
-                <li key={item.id}>
-                  <ContextMenu entries={menuFor(item.id)}>
-                    <Row item={item} current={current(item.id)} onSelect={onSelect} />
-                  </ContextMenu>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {byDevice.length > 0 && (
-          <section className={styles.group} aria-label={t.sidebar.devices}>
-            <h2 className={styles.heading}>{t.sidebar.devices}</h2>
-            {byDevice.map(({ device, sessions }) => (
-              <div key={device.id} className={styles.device} data-offline={!device.online || undefined}>
-                <h3 className={styles.deviceName}>
-                  {DEVICE_ICONS[device.type]}
-                  <span className={styles.deviceLabel}>{device.name}</span>
-                  {device.self && <span className={styles.tag}>{t.sidebar.thisDevice}</span>}
-                  {!device.online && <span className={styles.tag}>{t.sidebar.offline}</span>}
-                </h3>
+        {groups.map((group, index) => {
+          // A search shows matches inside folded groups too.
+          const folded = !needle && layout.folded.includes(group.key);
+          const { device } = group;
+          const headingMenu = [
+            menuItem(t.sidebar.moveUp, <ArrowUp />, () => move(group.key, -1), index === 0),
+            menuItem(t.sidebar.moveDown, <ArrowDown />, () => move(group.key, 1), index === groups.length - 1),
+          ];
+          return (
+            <section key={group.key} className={styles.group} aria-label={group.title} data-offline={device && !device.online ? true : undefined}>
+              <ContextMenu entries={headingMenu}>
+                <h2 className={styles.heading}>
+                  <button
+                    type="button"
+                    className={styles.headingButton}
+                    aria-expanded={!folded}
+                    aria-label={folded ? t.sidebar.unfold(group.title) : t.sidebar.fold(group.title)}
+                    onClick={() => toggle(group.key)}
+                  >
+                    <ChevronDown className={styles.chevron} aria-hidden />
+                    {device && DEVICE_ICONS[device.type]}
+                    <span className={styles.headingLabel}>{group.title}</span>
+                    {device?.self && <span className={styles.tag}>{t.sidebar.thisDevice}</span>}
+                    {device && !device.online && <span className={styles.tag}>{t.sidebar.offline}</span>}
+                    {folded && <span className={styles.count}>{group.sessions.length}</span>}
+                  </button>
+                </h2>
+              </ContextMenu>
+              {!folded && (
                 <ul>
-                  {sessions.map((item) => (
+                  {group.sessions.map((item) => (
                     <li key={item.id}>
                       <ContextMenu entries={menuFor(item.id)}>
                         <Row item={item} current={current(item.id)} onSelect={onSelect} />
@@ -131,11 +184,11 @@ export function Sidebar({ source, selected, screen, onSelect, onScreen, menuFor 
                     </li>
                   ))}
                 </ul>
-              </div>
-            ))}
-          </section>
-        )}
-        {needle && shared.length === 0 && byDevice.length === 0 && <p className={styles.empty}>{t.sidebar.noMatch}</p>}
+              )}
+            </section>
+          );
+        })}
+        {needle && groups.length === 0 && <p className={styles.empty}>{t.sidebar.noMatch}</p>}
       </div>
       <ul className={styles.nav}>
         {nav.map((entry) => (

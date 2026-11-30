@@ -67,7 +67,7 @@ Notes on the desktop app, whose development builds read these variables (release
 
 - `NL_DEV_BROWSER_KEYS=1` keeps the webview's reload (F5), developer tools (F12), and context menu, which every build turns off otherwise.
 - `NL_DEV_AVATARS` adds avatar folders, separated like `PATH`, to the installed ones ([avatars](docs/avatars.md)).
-- `NL_DEV_LIVE2D_RUNTIME` points at a folder with a Live2D Cubism runtime, which NL does not ship.
+- `NL_DEV_LIVE2D_RUNTIME` points at a folder with a Live2D Cubism runtime, in place of the one users install (NL does not ship it).
 
 Notes on building the firmware:
 

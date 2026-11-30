@@ -34,13 +34,18 @@
 //! and Edge do. Closing that takes the network layer (UI design note, open
 //! question 17).
 //!
-//! The Live2D runtime, which is code that does run with the app's rights, is
-//! served only when it is one this build accepts (see [`runtime`]).
+//! *(user, 2026-11-30)* The Live2D runtime is code that does run with the
+//! app's rights, in the pet's page. NL never ships it: the user installs it,
+//! as they install an avatar, in the `live2d-runtime` folder beside the
+//! avatars folder, and every build loads it from there (see [`runtime`]).
+//! Only the runtime's kinds of file are served from that folder
+//! (`nl_assets::is_runtime_file`).
 //!
 //! Development builds also read two environment variables, for testing with
 //! art that must stay out of the repository and the store:
 //! `NL_DEV_AVATARS`, a list of pack folders (separated like `PATH`), and
-//! `NL_DEV_LIVE2D_RUNTIME`, the folder of a Live2D runtime.
+//! `NL_DEV_LIVE2D_RUNTIME`, the folder of a Live2D runtime, which takes the
+//! place of the installed one.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -52,12 +57,6 @@ use tauri::http::{Request, Response, StatusCode, header};
 /// The URI scheme the windows load avatar files from: on Windows
 /// `http://nlavatar.localhost/…`, elsewhere `nlavatar://localhost/…`.
 pub const SCHEME: &str = "nlavatar";
-
-/// Digests (`nl_assets::runtime_digest`, hex) of the Live2D runtimes this
-/// build accepts. Empty: NL has no runtime of its own yet, and Live2D's terms
-/// for apps that load any model ("Expandable Applications") are not settled,
-/// so release builds show no Live2D until a runtime is pinned here.
-const ACCEPTED_RUNTIMES: &[&str] = &[];
 
 /// One pack in the avatars folder (or a development folder).
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -94,15 +93,18 @@ pub enum Problem {
 #[derive(Debug, Serialize, PartialEq, Eq, Clone, Copy)]
 #[serde(rename_all = "kebab-case")]
 pub enum Live2D {
-    /// A runtime this build accepts is installed.
+    /// The runtime the user installed is there.
     Ready,
     /// A development build with `NL_DEV_LIVE2D_RUNTIME` set.
     Development,
-    /// No runtime is installed.
+    /// No runtime is installed, or the folder lacks one of its two scripts.
     NoRuntime,
-    /// A runtime is installed, but not one this build accepts.
-    RuntimeRefused,
 }
+
+/// The files a Live2D runtime folder must hold to count as installed: Cubism
+/// Core, and a build of the Cubism Web Framework that defines the global
+/// `CubismFw` (web/stage/src/cubism.ts). Its shaders go in `shaders/`.
+pub const RUNTIME_FILES: [&str; 2] = ["live2dcubismcore.min.js", "cubism-framework.js"];
 
 /// What the page needs to list the avatars.
 #[derive(Debug, Serialize)]
@@ -112,6 +114,8 @@ pub struct Avatars {
     pub folder: String,
     pub avatars: Vec<AvatarEntry>,
     pub live2d: Live2D,
+    /// Where the Live2D runtime goes, shown when none is installed.
+    pub runtime_folder: String,
 }
 
 /// Reads one pack folder. `key` is its folder name, or None to take the
@@ -233,10 +237,24 @@ fn store(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// Where the Live2D runtime is, and whether this build may run it: the
-/// development runtime from `NL_DEV_LIVE2D_RUNTIME` in development builds,
-/// otherwise `live2d-runtime` in the app's local data folder when its digest
-/// is one this build accepts.
+/// Whether `dir` holds a Live2D runtime: both of [`RUNTIME_FILES`] are
+/// there as files.
+pub fn has_runtime(dir: &Path) -> bool {
+    RUNTIME_FILES.iter().all(|file| dir.join(file).is_file())
+}
+
+/// The folder the user installs the Live2D runtime in: `live2d-runtime`
+/// beside the avatars folder.
+fn runtime_folder(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_local_data_dir()
+        .map(|dir| dir.join("live2d-runtime"))
+        .map_err(|error| error.to_string())
+}
+
+/// Where the Live2D runtime is, and whether there is one: the development
+/// runtime from `NL_DEV_LIVE2D_RUNTIME` in development builds, otherwise the
+/// one the user installed.
 pub fn runtime(app: &tauri::AppHandle) -> (Live2D, Option<PathBuf>) {
     if cfg!(debug_assertions)
         && let Some(dir) = std::env::var_os("NL_DEV_LIVE2D_RUNTIME").map(PathBuf::from)
@@ -244,25 +262,8 @@ pub fn runtime(app: &tauri::AppHandle) -> (Live2D, Option<PathBuf>) {
     {
         return (Live2D::Development, Some(dir));
     }
-    let Ok(dir) = app
-        .path()
-        .app_local_data_dir()
-        .map(|dir| dir.join("live2d-runtime"))
-    else {
-        return (Live2D::NoRuntime, None);
-    };
-    if !dir.is_dir() {
-        return (Live2D::NoRuntime, None);
-    }
-    match nl_assets::hash_runtime_dir(&dir) {
-        Ok(files) if !files.is_empty() => {
-            let digest = nl_assets::to_hex(&nl_assets::runtime_digest(&files));
-            if ACCEPTED_RUNTIMES.contains(&digest.as_str()) {
-                (Live2D::Ready, Some(dir))
-            } else {
-                (Live2D::RuntimeRefused, None)
-            }
-        }
+    match runtime_folder(app) {
+        Ok(dir) if has_runtime(&dir) => (Live2D::Ready, Some(dir)),
         _ => (Live2D::NoRuntime, None),
     }
 }
@@ -276,6 +277,7 @@ pub fn avatars(app: tauri::AppHandle) -> Result<Avatars, String> {
         folder: dir.to_string_lossy().into_owned(),
         avatars,
         live2d: runtime(&app).0,
+        runtime_folder: runtime_folder(&app)?.to_string_lossy().into_owned(),
     })
 }
 
@@ -284,6 +286,15 @@ pub fn avatars(app: tauri::AppHandle) -> Result<Avatars, String> {
 #[tauri::command]
 pub fn open_avatars_folder(app: tauri::AppHandle) -> Result<(), String> {
     crate::folders::open(&store(&app)?)
+}
+
+/// Opens the Live2D runtime's folder, created on first use so that the user
+/// can put the runtime in it.
+#[tauri::command]
+pub fn open_runtime_folder(app: tauri::AppHandle) -> Result<(), String> {
+    let dir = runtime_folder(&app)?;
+    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    crate::folders::open(&dir)
 }
 
 // ---------------------------------------------------------------------------
@@ -731,8 +742,19 @@ mod tests {
             serde_json::json!({ "key": "mochi", "manifest": null, "files": [], "skipped": [], "problem": "too-many-files", "development": true })
         );
         assert_eq!(
-            serde_json::to_value(Live2D::RuntimeRefused).unwrap(),
-            "runtime-refused"
+            serde_json::to_value(Live2D::NoRuntime).unwrap(),
+            "no-runtime"
         );
+    }
+
+    #[test]
+    fn a_runtime_counts_once_both_its_scripts_are_there() {
+        let folder = TempFolder::new("runtime");
+        assert!(!has_runtime(&folder.0));
+        folder.write("live2dcubismcore.min.js", b"core");
+        assert!(!has_runtime(&folder.0));
+        folder.write("cubism-framework.js", b"framework");
+        assert!(has_runtime(&folder.0));
+        assert!(!has_runtime(&folder.0.join("missing")));
     }
 }

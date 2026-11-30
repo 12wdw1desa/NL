@@ -27,7 +27,7 @@ describe("chooseLook", () => {
 
   it("falls back to the avatar's light form, then to the ball, never to nothing", () => {
     expect(chooseLook({ ...DEFAULT_PET, mode: "live2d", live2d: "whale" }, avatars, "no-runtime")).toEqual({ kind: "light", key: "whale", rendition: light });
-    expect(chooseLook({ ...DEFAULT_PET, mode: "live2d", live2d: "girl" }, avatars, "runtime-refused")).toEqual({ kind: "ball" });
+    expect(chooseLook({ ...DEFAULT_PET, mode: "live2d", live2d: "girl" }, avatars, "no-runtime")).toEqual({ kind: "ball" });
     expect(chooseLook({ ...DEFAULT_PET, mode: "live2d", live2d: null }, avatars, "ready")).toEqual({ kind: "ball" });
     expect(chooseLook({ ...DEFAULT_PET, light: "gone" }, avatars, "ready")).toEqual({ kind: "ball" });
     const broken: CheckedAvatar = { key: "cat", development: false, manifest: null, problem: { kind: "pack", problem: "no-manifest" } };

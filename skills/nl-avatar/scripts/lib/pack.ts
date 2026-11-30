@@ -2,7 +2,8 @@
  * What the skill's command line does with folders on disk: list a pack's
  * files under the format's file rules, check a whole pack (manifest, images,
  * Live2D model), inventory a folder of the user's art before a manifest
- * exists, and install a checked pack into NL's avatars folder.
+ * exists, install a checked pack into NL's avatars folder, and install the
+ * Live2D runtime that the user brings (NL never ships it).
  *
  * Only Node's built-in modules are used, so that the skill works wherever an
  * agent can run Node 22.18 or later, without installing anything.
@@ -17,7 +18,9 @@ import {
   checkManifest,
   checkModel3,
   displayInfoParameters,
+  extensionOf,
   isAllowedFile,
+  isSafePath,
   joinPackPath,
   folderOf,
   type AvatarManifest,
@@ -29,6 +32,17 @@ import { readImageInfo, type ImageInfo } from "./images.ts";
 /** The desktop app's identifier (apps/desktop/src-tauri/tauri.conf.json), which names its data folder. */
 export const APP_IDENTIFIER = "dev.nailongmeow.nl";
 
+/** The folder `name` in the desktop app's local data folder on this computer. */
+function appDataFolder(name: string, platform: NodeJS.Platform, env: NodeJS.ProcessEnv, home: string): string {
+  if (platform === "win32") {
+    return win32.join(env.LOCALAPPDATA || win32.join(home, "AppData", "Local"), APP_IDENTIFIER, name);
+  }
+  if (platform === "darwin") {
+    return posix.join(home, "Library", "Application Support", APP_IDENTIFIER, name);
+  }
+  return posix.join(env.XDG_DATA_HOME || posix.join(home, ".local", "share"), APP_IDENTIFIER, name);
+}
+
 /**
  * NL's avatars folder on this computer: `avatars` in the app's local data
  * folder, where the desktop app looks for installed packs.
@@ -38,13 +52,19 @@ export function defaultAvatarsFolder(
   env: NodeJS.ProcessEnv = process.env,
   home: string = process.env.HOME ?? process.env.USERPROFILE ?? "",
 ): string {
-  if (platform === "win32") {
-    return win32.join(env.LOCALAPPDATA || win32.join(home, "AppData", "Local"), APP_IDENTIFIER, "avatars");
-  }
-  if (platform === "darwin") {
-    return posix.join(home, "Library", "Application Support", APP_IDENTIFIER, "avatars");
-  }
-  return posix.join(env.XDG_DATA_HOME || posix.join(home, ".local", "share"), APP_IDENTIFIER, "avatars");
+  return appDataFolder("avatars", platform, env, home);
+}
+
+/**
+ * Where NL looks for the Live2D runtime: `live2d-runtime` beside the
+ * avatars folder (apps/desktop/src-tauri/src/avatars.rs).
+ */
+export function defaultRuntimeFolder(
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = process.env.HOME ?? process.env.USERPROFILE ?? "",
+): string {
+  return appDataFolder("live2d-runtime", platform, env, home);
 }
 
 export interface PackFile {
@@ -62,18 +82,23 @@ export interface Listing {
 
 /** Lists a folder's files under the format's file rules, without following symbolic links. */
 export function listFolder(folder: string): Listing {
+  return walk(folder, isAllowedFile);
+}
+
+/** Lists the files under `folder` that `allowed` admits, without following symbolic links. */
+function walk(folder: string, allowed: (path: string) => boolean): Listing {
   const listing: Listing = { files: [], skipped: [] };
-  const walk = (dir: string, prefix: string) => {
+  const visit = (dir: string, prefix: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
       const full = `${dir}/${entry.name}`;
       if (entry.isSymbolicLink()) listing.skipped.push({ path, reason: "symlink" });
-      else if (entry.isDirectory()) walk(full, path);
-      else if (entry.isFile() && isAllowedFile(path)) listing.files.push({ path, size: lstatSync(full).size });
+      else if (entry.isDirectory()) visit(full, path);
+      else if (entry.isFile() && allowed(path)) listing.files.push({ path, size: lstatSync(full).size });
       else listing.skipped.push({ path, reason: "not-allowed" });
     }
   };
-  walk(folder, "");
+  visit(folder, "");
   listing.files.sort((a, b) => (a.path < b.path ? -1 : 1));
   return listing;
 }
@@ -401,6 +426,55 @@ export function installFolder(folder: string, avatarsFolder: string, { replace =
     renameSync(staging, target);
   }
   return { id, path: target, result };
+}
+
+// ---------------------------------------------------------------------------
+// The Live2D runtime.
+
+/** The two scripts a runtime needs, which NL looks for (avatars.rs, `RUNTIME_FILES`). */
+export const RUNTIME_SCRIPTS = ["live2dcubismcore.min.js", "cubism-framework.js"] as const;
+
+/** The kinds of file NL serves from the runtime's folder (nl-assets, `RUNTIME_EXTENSIONS`). */
+export const RUNTIME_EXTENSIONS: readonly string[] = ["js", "frag", "vert", "txt", "md"];
+
+/**
+ * Copies a Live2D runtime from `folder` into `runtimeFolder`: Cubism Core
+ * (`live2dcubismcore.min.js`), a build of the Cubism Web Framework that
+ * defines the global `CubismFw` (`cubism-framework.js`), its WebGL shaders
+ * in `shaders/`, and license texts. Only those kinds of file are copied.
+ * The new runtime replaces the old one whole, staged beside it first.
+ */
+export function installRuntime(folder: string, runtimeFolder: string): { path: string; files: string[] } {
+  const listing = walk(folder, (path) => {
+    const extension = extensionOf(path);
+    return isSafePath(path) && extension !== null && RUNTIME_EXTENSIONS.includes(extension);
+  });
+  const files = listing.files.map((file) => file.path);
+  const missing = RUNTIME_SCRIPTS.filter((script) => !files.includes(script));
+  if (missing.length > 0) {
+    throw new Error(`Not a Live2D runtime: ${missing.join(" and ")} must be at the top of ${folder}.`);
+  }
+  if (!files.some((path) => path.startsWith("shaders/"))) {
+    throw new Error(`Not a Live2D runtime: the framework's WebGL shaders (.frag, .vert) must be in ${folder}/shaders.`);
+  }
+  const parent = runtimeFolder.slice(0, Math.max(runtimeFolder.lastIndexOf("/"), runtimeFolder.lastIndexOf("\\")));
+  mkdirSync(parent, { recursive: true });
+  const staging = `${runtimeFolder}.installing-${process.pid}`;
+  rmSync(staging, { recursive: true, force: true });
+  for (const path of files) {
+    const destination = `${staging}/${path}`;
+    mkdirSync(destination.slice(0, destination.lastIndexOf("/")), { recursive: true });
+    copyFileSync(`${folder}/${path}`, destination);
+  }
+  if (existsSync(runtimeFolder)) {
+    const old = `${runtimeFolder}.replaced-${process.pid}`;
+    renameSync(runtimeFolder, old);
+    renameSync(staging, runtimeFolder);
+    rmSync(old, { recursive: true, force: true });
+  } else {
+    renameSync(staging, runtimeFolder);
+  }
+  return { path: runtimeFolder, files };
 }
 
 export class InstallError extends Error {

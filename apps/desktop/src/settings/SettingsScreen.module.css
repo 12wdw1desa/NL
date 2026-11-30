@@ -323,6 +323,19 @@
   color: var(--nl-color-warning-text);
 }
 
+.notice p {
+  margin: 0;
+}
+
+/* The runtime's folder and its buttons, under the notice's text. */
+.notice .customActions {
+  margin-top: var(--nl-space-2);
+}
+
+.notice .folder {
+  margin-top: var(--nl-space-2);
+}
+
 /* The command that adds the skill to an agent, selected as one piece. */
 .command {
   display: block;

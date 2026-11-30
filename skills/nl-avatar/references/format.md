@@ -195,6 +195,6 @@ NL looks for packs in the `avatars` folder of its local data folder, one folder 
 | macOS | `~/Library/Application Support/dev.nailongmeow.nl/avatars` |
 | Linux | `$XDG_DATA_HOME/dev.nailongmeow.nl/avatars`, or `~/.local/share/dev.nailongmeow.nl/avatars` |
 
-`node scripts/avatar.ts install <folder>` checks the pack and copies its allowed files there. NL also shows this folder under Settings > Pet, with Open folder and Reload. The user then picks the avatar there: avatars with a code or light rendition in light mode (code first), Live2D avatars in Live2D mode.
+`node scripts/avatar.ts install <folder>` checks the pack and copies its allowed files there. NL also shows this folder under Settings > Desktop pet, with Open folder and Reload. The user then picks the avatar there: avatars with a code or light rendition in light mode (code first), Live2D avatars in Live2D mode.
 
-Live2D mode also needs the Live2D Cubism runtime, which NL does not ship and a pack cannot contain (see the skill's notes on Live2D).
+Live2D mode also needs the Live2D Cubism runtime, which NL does not ship and a pack cannot contain. The user brings it, and `node scripts/avatar.ts runtime <folder>` installs it in the `live2d-runtime` folder beside `avatars` (see the skill's notes on Live2D).

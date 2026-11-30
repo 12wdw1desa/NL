@@ -128,6 +128,7 @@ pub fn run() {
             themes::open_custom_themes_folder,
             avatars::avatars,
             avatars::open_avatars_folder,
+            avatars::open_runtime_folder,
             pet::pet_menu,
             pet::set_pet_shown,
             pet::open_main,
