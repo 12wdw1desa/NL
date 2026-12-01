@@ -34,6 +34,8 @@ import { loadPetPrefs, savePetPrefs, type PetPrefs } from "../pet/look";
 import { parseIdleLimit, type IdleLimit } from "../conversation/idleLimit";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { Sidebar, type Screen } from "../sidebar/Sidebar";
+import { createFakeToolsSource } from "../tools/fake";
+import { ToolsScreen } from "../tools/ToolsScreen";
 import { applyCustomCss, useAppearance } from "./appearance";
 import { customThemes, openCustomThemesFolder, syncCaption, watchTitlebar, type CustomThemes } from "./native";
 import { ScreenTitle, TitleBar } from "./TitleBar";
@@ -62,6 +64,7 @@ const MEDIUM_WIDTH = 720;
 function MainWindow() {
   const { t, locale } = useI18n();
   const source = useMemo(() => createFakeSource(locale), [locale]);
+  const toolsSource = useMemo(() => createFakeToolsSource(locale), [locale]);
   const { appearance, mode, setAppearance } = useAppearance();
   const [custom, setCustom] = useState<CustomThemes | null>(null);
   const [idleLimit, setIdleLimit] = useState(storedIdleLimit);
@@ -206,6 +209,9 @@ function MainWindow() {
       break;
     case "archive":
       main = <ArchiveScreen source={source} onOpenSession={openSession} menuFor={menuFor} />;
+      break;
+    case "tools":
+      main = <ToolsScreen source={toolsSource} />;
       break;
     case "settings":
       main = (
