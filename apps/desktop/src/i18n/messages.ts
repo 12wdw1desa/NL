@@ -41,7 +41,7 @@ export const en = {
     approval: "Waiting for your approval",
     question: "Waiting for your answer",
     waitingForDevice: "Waiting for the device",
-    idle: (minutes: number) => `Idle · archives in ${minutes} min`,
+    idle: (span: string) => `Idle · archives in ${span}`,
     from: (title: string) => `From “${title}”`,
     noTasks: "Does not accept tasks",
     noMatch: "No live session matches.",
@@ -84,7 +84,7 @@ export const en = {
     viewSummary: "View summary",
     retry: "Retry",
     archivedEnded: "Ended · summary saved",
-    archivedIdle: (minutes: number) => `Idle for ${minutes} min · summarized and archived`,
+    archivedIdle: (span: string) => `Idle for ${span} · summarized and archived`,
     carryOn: "Carry on",
     versions: (index: number, count: number) => `Version ${index} of ${count}`,
     previousVersion: "Previous version",
@@ -260,13 +260,13 @@ export const en = {
     language: "Language",
     sessions: "Sessions",
     idleLimit: "Archive an idle session after",
+    idleAuto: "Auto",
+    idleHint: "Auto archives a session 5 minutes before its prompt cache expires, so that a long conversation is summarized while the cache still holds it and carrying on later costs little. If the cache lasts only 5 minutes, Auto waits 3 days.",
     notifications: {
       title: "Notifications",
       messages: "Notify me of messages while NL is in the background",
       hint: "While the desktop pet is shown, messages appear in its bubbles instead.",
     },
-    minutes: (minutes: number) => `${minutes} min`,
-    hours: (hours: number) => (hours === 1 ? "1 hour" : `${hours} hours`),
     pet: {
       title: "Desktop pet",
       show: "Show the desktop pet",
@@ -318,6 +318,9 @@ export const en = {
   time: {
     seconds: (value: number) => `${value} s`,
     minutes: (minutes: number, seconds: number) => `${minutes}:${String(seconds).padStart(2, "0")}`,
+    spanMinutes: (value: number) => `${value} min`,
+    spanHours: (value: number) => (value === 1 ? "1 hour" : `${value} hours`),
+    spanDays: (value: number) => (value === 1 ? "1 day" : `${value} days`),
   },
 };
 
@@ -352,7 +355,7 @@ export const zhCN: Messages = {
     approval: "等你批准",
     question: "等你回答",
     waitingForDevice: "等设备上线",
-    idle: (minutes: number) => `闲置 · ${minutes} 分钟后归档`,
+    idle: (span: string) => `闲置 · ${span}后归档`,
     from: (title: string) => `来自「${title}」`,
     noTasks: "不接收任务",
     noMatch: "没有匹配的会话。",
@@ -395,7 +398,7 @@ export const zhCN: Messages = {
     viewSummary: "查看摘要",
     retry: "重试",
     archivedEnded: "已结束 · 摘要已保存",
-    archivedIdle: (minutes: number) => `闲置 ${minutes} 分钟 · 已摘要并归档`,
+    archivedIdle: (span: string) => `闲置 ${span} · 已摘要并归档`,
     carryOn: "话题续聊",
     versions: (index: number, count: number) => `第 ${index} 版，共 ${count} 版`,
     previousVersion: "上一版",
@@ -571,13 +574,13 @@ export const zhCN: Messages = {
     language: "语言",
     sessions: "会话",
     idleLimit: "闲置多久后自动归档",
+    idleAuto: "自动",
+    idleHint: "「自动」会在会话的提示缓存失效前 5 分钟归档：趁缓存还在时把长对话压缩成摘要，之后接着聊就不必为整段长对话重新付费。如果缓存只有 5 分钟，「自动」改为闲置 3 天后归档。",
     notifications: {
       title: "通知",
       messages: "NL 在后台时，用系统通知提醒新消息",
       hint: "显示桌宠时，消息改为在桌宠的气泡里出现。",
     },
-    minutes: (minutes: number) => `${minutes} 分钟`,
-    hours: (hours: number) => `${hours} 小时`,
     pet: {
       title: "桌宠",
       show: "显示桌宠",
@@ -629,6 +632,9 @@ export const zhCN: Messages = {
   time: {
     seconds: (value: number) => `${value} 秒`,
     minutes: (minutes: number, seconds: number) => `${minutes}:${String(seconds).padStart(2, "0")}`,
+    spanMinutes: (value: number) => `${value} 分钟`,
+    spanHours: (value: number) => `${value} 小时`,
+    spanDays: (value: number) => `${value} 天`,
   },
 };
 

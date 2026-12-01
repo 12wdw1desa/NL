@@ -9,6 +9,7 @@
  * without changing the screens.
  */
 
+import type { IdleLimit } from "./idleLimit";
 import type { Conversation, QuestionAnswer, Quote, SessionKind, SessionLink } from "./model";
 
 /** A device of the account, as the sidebar groups sessions by it (note, section 5). */
@@ -119,6 +120,10 @@ export interface SessionSource {
   showVersion(id: string, fork: string, index: number): void;
   /** Brings a rewound session back to the newest point after its checkpoint. */
   restore(id: string): void;
-  /** How long an idle session waits before it archives itself, in minutes (note, section 4.11). */
-  setIdleLimit(minutes: number): void;
+  /**
+   * How long an idle session waits before it archives itself (note, section
+   * 4.11). The source resolves Auto for each session from how long its
+   * provider's prompt cache lasts (idleLimit.ts).
+   */
+  setIdleLimit(limit: IdleLimit): void;
 }

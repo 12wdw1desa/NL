@@ -14,6 +14,7 @@ import { BookmarkCheck, ChevronLeft, ChevronRight, CircleExclamationPoint, Coffe
 import { useI18n } from "../i18n/I18n";
 import { Avatar } from "../ui/Avatar";
 import { Button, IconButton } from "../ui/Button";
+import { formatSpan } from "./format";
 import type { Quote } from "./model";
 import styles from "./Blocks.module.css";
 
@@ -192,7 +193,7 @@ export function Archived({
   const { t } = useI18n();
   return (
     <div className={styles.divider} role="separator">
-      <span>{reason === "idle" ? t.blocks.archivedIdle(idleMinutes ?? 0) : t.blocks.archivedEnded}</span>
+      <span>{reason === "idle" ? t.blocks.archivedIdle(formatSpan(idleMinutes ?? 0, t)) : t.blocks.archivedEnded}</span>
       <button type="button" className={styles.link} onClick={onCarryOn}>
         {t.blocks.carryOn}
       </button>

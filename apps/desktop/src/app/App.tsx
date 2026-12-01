@@ -20,7 +20,7 @@ import { Tooltip } from "radix-ui";
 import { ArchiveScreen } from "../archive/ArchiveScreen";
 import { loadAvatars, openAvatarsFolder, openRuntimeFolder, type AvatarList } from "../avatars/avatars";
 import { ConversationScreen } from "../conversation/ConversationScreen";
-import { DEFAULT_IDLE_LIMIT, createFakeSource } from "../conversation/fake";
+import { createFakeSource } from "../conversation/fake";
 import { Header } from "../conversation/Header";
 import { characterState, type SessionKind, type ToolCall, type View } from "../conversation/model";
 import { SessionSettings } from "../conversation/SessionSettings";
@@ -31,7 +31,8 @@ import { answerPet, followPet, petSay, publishCue, publishPrefs, setPetShown } f
 import { deliveryFor, watchMessages } from "./background";
 import { loadNotify, notify, saveNotify } from "./notify";
 import { loadPetPrefs, savePetPrefs, type PetPrefs } from "../pet/look";
-import { IDLE_LIMITS, SettingsScreen } from "../settings/SettingsScreen";
+import { parseIdleLimit, type IdleLimit } from "../conversation/idleLimit";
+import { SettingsScreen } from "../settings/SettingsScreen";
 import { Sidebar, type Screen } from "../sidebar/Sidebar";
 import { applyCustomCss, useAppearance } from "./appearance";
 import { customThemes, openCustomThemesFolder, syncCaption, watchTitlebar, type CustomThemes } from "./native";
@@ -51,9 +52,8 @@ export function App() {
 /** Where the idle time is kept. */
 const IDLE_LIMIT_KEY = "nl.idleLimit";
 
-function storedIdleLimit(): number {
-  const value = Number(globalThis.localStorage?.getItem(IDLE_LIMIT_KEY));
-  return (IDLE_LIMITS as readonly number[]).includes(value) ? value : DEFAULT_IDLE_LIMIT;
+function storedIdleLimit(): IdleLimit {
+  return parseIdleLimit(globalThis.localStorage?.getItem(IDLE_LIMIT_KEY));
 }
 
 /** Below the "medium" breakpoint the sidebar starts closed (--nl-breakpoint-medium). */
@@ -176,9 +176,9 @@ function MainWindow() {
 
   const menuFor = (id: string) => sessionMenu(source, t, id, { open: openSession, settings: setSettingsFor });
   const settingsSession = settingsFor === undefined ? undefined : source.conversation(settingsFor);
-  const changeIdleLimit = (minutes: number) => {
-    globalThis.localStorage?.setItem(IDLE_LIMIT_KEY, String(minutes));
-    setIdleLimit(minutes);
+  const changeIdleLimit = (limit: IdleLimit) => {
+    globalThis.localStorage?.setItem(IDLE_LIMIT_KEY, String(limit));
+    setIdleLimit(limit);
   };
 
   const screenTitles: Record<Exclude<Screen, "session">, string> = {

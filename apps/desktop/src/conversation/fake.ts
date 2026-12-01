@@ -39,6 +39,7 @@ import {
   viewOf,
   type SessionRecord,
 } from "./record";
+import { DEFAULT_IDLE_LIMIT, resolveIdleLimit, type IdleLimit } from "./idleLimit";
 import type { ArchivedSession, Device, SessionSource, SessionStatus, SessionSummary } from "./source";
 
 /** Texts of the fake data, which plays the part of model output and of names the user chose. */
@@ -281,8 +282,8 @@ const text = {
 
 type Texts = (typeof text)["en"];
 
-/** The idle time before archiving that the fake starts with, in minutes (note, section 4.11). */
-export const DEFAULT_IDLE_LIMIT = 30;
+/** How long the fake's sessions' prompt cache lasts, in minutes, for resolving Auto (idleLimit.ts). */
+export const FAKE_CACHE_MINUTES = 60;
 
 /** How long the fake "thinks" before a canned reply. */
 export const FAKE_REPLY_DELAY_MS = 1500;
@@ -812,7 +813,8 @@ export function createFakeSource(locale: Locale): SessionSource {
   const live = new Map<string, Live>();
   let archive = archived(t);
   const ended = new Map<string, Conversation>();
-  let idleLimit = DEFAULT_IDLE_LIMIT;
+  // Every fake session uses the same provider, so one resolved idle time serves them all.
+  let idleLimit = resolveIdleLimit(DEFAULT_IDLE_LIMIT, FAKE_CACHE_MINUTES);
   const listeners = new Set<() => void>();
   let counter = 0;
   const nextId = (prefix: string) => `${prefix}-${++counter}`;
@@ -1131,8 +1133,8 @@ export function createFakeSource(locale: Locale): SessionSource {
       item.record = moveHead(item.record, newest, nextId("head"));
       refresh(item);
     },
-    setIdleLimit(minutes) {
-      idleLimit = minutes;
+    setIdleLimit(limit: IdleLimit) {
+      idleLimit = resolveIdleLimit(limit, FAKE_CACHE_MINUTES);
       changed();
     },
   };

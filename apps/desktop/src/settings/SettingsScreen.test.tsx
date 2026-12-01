@@ -35,7 +35,7 @@ function Settings({
         custom={custom}
         onReloadCustom={() => {}}
         onOpenCustomFolder={() => {}}
-        idleLimit={30}
+        idleLimit="auto"
         onIdleLimit={onIdleLimit}
         notifyMessages={notifyMessages}
         onNotifyMessages={(on) => {
@@ -124,9 +124,22 @@ describe("SettingsScreen", () => {
     const onIdleLimit = vi.fn();
     render(<Settings onIdleLimit={onIdleLimit} />);
     const limits = screen.getByRole("radiogroup", { name: en.settings.idleLimit });
-    expect(within(limits).getAllByRole("radio").map((option) => option.textContent)).toEqual(["10 min", "30 min", "1 hour", "2 hours"]);
+    expect(within(limits).getAllByRole("radio").map((option) => option.textContent)).toEqual([
+      "Auto",
+      "10 min",
+      "30 min",
+      "1 hour",
+      "2 hours",
+      "24 hours",
+      "3 days",
+      "7 days",
+    ]);
+    expect(within(limits).getByRole("radio", { name: "Auto" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText(en.settings.idleHint)).toBeTruthy();
     await user.click(within(limits).getByRole("radio", { name: "1 hour" }));
-    expect(onIdleLimit).toHaveBeenCalledWith(60);
+    expect(onIdleLimit).toHaveBeenLastCalledWith(60);
+    await user.click(within(limits).getByRole("radio", { name: "3 days" }));
+    expect(onIdleLimit).toHaveBeenLastCalledWith(3 * 24 * 60);
   });
 });
 

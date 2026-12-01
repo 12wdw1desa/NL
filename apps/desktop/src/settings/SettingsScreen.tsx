@@ -15,6 +15,8 @@ import type { Mode } from "@nl/tokens";
 import { THEME_NAMES, type Appearance, type ModeChoice } from "../app/appearance";
 import type { CustomThemes } from "../app/native";
 import { avatarFileUrl, checkAvatar, type AvatarList, type AvatarProblem } from "../avatars/avatars";
+import { formatSpan } from "../conversation/format";
+import { IDLE_LIMITS, parseIdleLimit, type IdleLimit } from "../conversation/idleLimit";
 import { useI18n } from "../i18n/I18n";
 import { LOCALE_NAMES, type Locale } from "../i18n/messages";
 import { canShowLive2D, type PetMode, type PetPrefs } from "../pet/look";
@@ -22,9 +24,6 @@ import { Avatar } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
 import styles from "./SettingsScreen.module.css";
-
-/** The idle times offered before a session archives itself, in minutes. */
-export const IDLE_LIMITS = [10, 30, 60, 120] as const;
 
 /** The command that adds the nl-avatar skill (skills/nl-avatar) to an agent such as Claude Code or Codex. */
 export const SKILL_COMMAND = "npx skills add NaiLongMeow/NL --skill nl-avatar";
@@ -38,8 +37,8 @@ interface Props {
   custom: CustomThemes | null;
   onReloadCustom: () => void;
   onOpenCustomFolder: () => void;
-  idleLimit: number;
-  onIdleLimit: (minutes: number) => void;
+  idleLimit: IdleLimit;
+  onIdleLimit: (limit: IdleLimit) => void;
   /** Whether messages that arrive while NL is in the background may become system notifications. */
   notifyMessages: boolean;
   onNotifyMessages: (on: boolean) => void;
@@ -138,9 +137,7 @@ export function SettingsScreen({
     ["dark", t.settings.modes.dark],
   ];
   const localeOptions = (Object.keys(LOCALE_NAMES) as Locale[]).map((option) => [option, LOCALE_NAMES[option]] as const);
-  const idleOptions = IDLE_LIMITS.map(
-    (minutes) => [String(minutes), minutes < 60 ? t.settings.minutes(minutes) : t.settings.hours(minutes / 60)] as const,
-  );
+  const idleOptions = IDLE_LIMITS.map((limit) => [String(limit), limit === "auto" ? t.settings.idleAuto : formatSpan(limit, t)] as const);
 
   return (
     <main className={styles.screen} aria-label={t.settings.title}>
@@ -225,8 +222,9 @@ export function SettingsScreen({
             label={t.settings.idleLimit}
             value={String(idleLimit)}
             options={idleOptions}
-            onChange={(next) => onIdleLimit(Number(next))}
+            onChange={(next) => onIdleLimit(parseIdleLimit(next))}
           />
+          <p className={styles.hint}>{t.settings.idleHint}</p>
         </Section>
 
         <Section title={t.settings.notifications.title}>

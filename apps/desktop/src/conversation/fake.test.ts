@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_IDLE_LIMIT, FAKE_REPLY_DELAY_MS, createFakeSource } from "./fake";
+import { FAKE_CACHE_MINUTES, FAKE_REPLY_DELAY_MS, createFakeSource } from "./fake";
+import { AUTO_MARGIN } from "./idleLimit";
+
+/** What Auto, the default, comes to for the fake's sessions. */
+const AUTO_IDLE = FAKE_CACHE_MINUTES - AUTO_MARGIN;
 import type { SessionSource } from "./source";
 
 describe("createFakeSource", () => {
@@ -67,7 +71,7 @@ describe("createFakeSource", () => {
     expect(status("hike")).toEqual({ kind: "approval" });
     expect(status("photos")).toEqual({ kind: "question" });
     expect(status("mia")).toEqual({ kind: "device" });
-    expect(status("errands")).toEqual({ kind: "idle", archivesInMinutes: DEFAULT_IDLE_LIMIT - 4 });
+    expect(status("errands")).toEqual({ kind: "idle", archivesInMinutes: AUTO_IDLE - 4 });
     source.setIdleLimit(10);
     expect(status("errands")).toEqual({ kind: "idle", archivesInMinutes: 6 });
     // A session idle longer than a new, shorter limit archives within a minute, never in the past.
@@ -89,7 +93,7 @@ describe("createFakeSource", () => {
     expect(listener).toHaveBeenCalledTimes(2);
     expect(source.list().find((item) => item.id === "presentation")?.status).toEqual({
       kind: "idle",
-      archivesInMinutes: DEFAULT_IDLE_LIMIT,
+      archivesInMinutes: AUTO_IDLE,
     });
   });
 

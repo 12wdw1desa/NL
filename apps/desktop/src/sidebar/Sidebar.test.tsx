@@ -82,7 +82,7 @@ describe("Sidebar", () => {
   it("gives each session one status line, with the archive countdown when idle and where a task came from", () => {
     renderSidebar();
     const row = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}`) });
-    expect(row("Errands this week").textContent).toContain(en.sidebar.idle(26));
+    expect(row("Errands this week").textContent).toContain(en.sidebar.idle("51 min"));
     expect(row("Weekend hike").textContent).toContain(en.sidebar.approval);
     expect(row("Sorting photos").textContent).toContain(en.sidebar.question);
     expect(row("Message Mia").textContent).toContain(en.sidebar.waitingForDevice);

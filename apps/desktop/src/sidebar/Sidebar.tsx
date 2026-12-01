@@ -37,6 +37,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { NewSession } from "../app/TitleBar";
+import { formatSpan } from "../conversation/format";
 import type { SessionKind } from "../conversation/model";
 import { useI18n } from "../i18n/I18n";
 import type { Device, SessionSource, SessionSummary } from "../conversation/source";
@@ -248,7 +249,7 @@ function Row({ item, current, onSelect }: { item: SessionSummary; current: boole
       );
       break;
     case "idle":
-      line = t.sidebar.idle(status.archivesInMinutes);
+      line = t.sidebar.idle(formatSpan(status.archivesInMinutes, t));
       break;
   }
   return (
