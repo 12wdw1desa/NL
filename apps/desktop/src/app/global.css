@@ -47,7 +47,7 @@ select {
 
 /*
  * Scrollbars (UI design note, section 3): thin rounded thumbs in the
- * theme's ink, no track, faint until the pointer is over the scrolling area
+ * theme's accent, no track, faint until the pointer is over the scrolling area
  * and stronger under the pointer. Only the ::-webkit-scrollbar rules are
  * used: WebView2 (Chromium) ignores them wherever the standard
  * `scrollbar-color` or `scrollbar-width` is set, and the standard ones
@@ -72,16 +72,16 @@ select {
 }
 
 :hover::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--nl-color-ink-tertiary) 45%, transparent);
+  background-color: color-mix(in srgb, var(--nl-color-accent-fill) 35%, transparent);
 }
 
 ::-webkit-scrollbar-thumb:hover {
   border-width: 2px;
-  background-color: color-mix(in srgb, var(--nl-color-ink-secondary) 70%, transparent);
+  background-color: color-mix(in srgb, var(--nl-color-accent-fill) 65%, transparent);
 }
 
 ::-webkit-scrollbar-thumb:active {
-  background-color: var(--nl-color-ink-secondary);
+  background-color: var(--nl-color-accent-fill);
 }
 
 ::-webkit-scrollbar-button {
