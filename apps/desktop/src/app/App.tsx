@@ -26,6 +26,8 @@ import { characterState, type SessionKind, type ToolCall, type View } from "../c
 import { SessionSettings } from "../conversation/SessionSettings";
 import { sessionMenu } from "../conversation/sessionMenu";
 import { DetailPanel } from "../detail/DetailPanel";
+import { createFakeDevicesSource } from "../devices/fake";
+import { DevicesScreen } from "../devices/DevicesScreen";
 import { I18nProvider, useI18n } from "../i18n/I18n";
 import { answerPet, followPet, petSay, publishCue, publishPrefs, setPetShown } from "../pet/channel";
 import { deliveryFor, watchMessages } from "./background";
@@ -62,6 +64,7 @@ const MEDIUM_WIDTH = 720;
 function MainWindow() {
   const { t, locale } = useI18n();
   const source = useMemo(() => createFakeSource(locale), [locale]);
+  const devicesSource = useMemo(() => createFakeDevicesSource(locale), [locale]);
   const { appearance, mode, setAppearance } = useAppearance();
   const [custom, setCustom] = useState<CustomThemes | null>(null);
   const [idleLimit, setIdleLimit] = useState(storedIdleLimit);
@@ -206,6 +209,9 @@ function MainWindow() {
       break;
     case "archive":
       main = <ArchiveScreen source={source} onOpenSession={openSession} menuFor={menuFor} />;
+      break;
+    case "devices":
+      main = <DevicesScreen source={devicesSource} sessions={source} onOpenSession={openSession} />;
       break;
     case "settings":
       main = (
