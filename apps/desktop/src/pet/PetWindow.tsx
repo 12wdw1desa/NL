@@ -9,9 +9,9 @@
  * The character's cue comes from the main window (channel.ts): the state of
  * the session open there. Pointing at the pet, pressing it, and dragging it
  * reach the avatar as pointer cues, and a Live2D avatar looks at the pointer.
- * Dragging moves the window. A right click opens the pet's menu (open NL,
- * Settings, close the pet, quit NL; src-tauri/src/pet.rs). *(user,
- * 2026-11-19)* A double click is too easy to do by accident to close
+ * Dragging moves the window. A right click opens the pet's menu, which is
+ * drawn in the menu window (src/menu); its Play plays as a double click
+ * does. *(user, 2026-11-19)* A double click is too easy to do by accident to close
  * anything, so it only plays: the ball jumps for joy, and an avatar pack
  * bounces with a happy face.
  *
@@ -30,7 +30,7 @@ import { avatarFileUrl, checkAvatar, loadAvatars, runtimeFileUrl, type AvatarLis
 import { shouldStartDrag, type Point } from "../drag";
 import { useI18n } from "../i18n/I18n";
 import { Avatar, type AvatarCue } from "../ui/Avatar";
-import { openMainWindow, openPetMenu, subscribePet, type PetMessage } from "./channel";
+import { followPlay, openMainWindow, openPetMenu, subscribePet, type PetMessage } from "./channel";
 import { chooseLook, loadPetPrefs, lookId, type Look } from "./look";
 import { PetBubble } from "./PetBubble";
 import styles from "./PetWindow.module.css";
@@ -113,6 +113,10 @@ export function PetWindow() {
       view.current?.setExpression(null);
     }, PLAY_MS);
   };
+  // The pet's menu plays too; the listener calls the latest `play`, which knows whether one is running.
+  const playNow = useRef(play);
+  playNow.current = play;
+  useEffect(() => followPlay(() => playNow.current()), []);
 
   return (
     <div
@@ -133,7 +137,7 @@ export function PetWindow() {
       onDoubleClick={play}
       onContextMenu={(event) => {
         event.preventDefault();
-        openPetMenu(t.pet.menu);
+        openPetMenu();
       }}
     >
       {look.kind === "ball" ? (

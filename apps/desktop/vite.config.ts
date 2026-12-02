@@ -31,6 +31,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, "index.html"),
         pet: resolve(import.meta.dirname, "pet.html"),
+        menu: resolve(import.meta.dirname, "menu.html"),
       },
     },
   },

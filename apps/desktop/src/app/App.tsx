@@ -27,7 +27,7 @@ import { SessionSettings } from "../conversation/SessionSettings";
 import { sessionMenu } from "../conversation/sessionMenu";
 import { DetailPanel } from "../detail/DetailPanel";
 import { I18nProvider, useI18n } from "../i18n/I18n";
-import { answerPet, followPet, petSay, publishCue, publishPrefs, setPetShown } from "../pet/channel";
+import { answerMenu, answerPet, followMenu, followPet, petSay, publishCue, publishMenuState, publishPrefs, setPetShown } from "../pet/channel";
 import { deliveryFor, watchMessages } from "./background";
 import { loadNotify, notify, saveNotify } from "./notify";
 import { loadPetPrefs, savePetPrefs, type PetPrefs } from "../pet/look";
@@ -150,6 +150,25 @@ function MainWindow() {
   const petCue = conversation ? characterState(conversation) : "idle";
   useEffect(() => publishCue(petCue), [petCue]);
 
+  // The pet's menu (src/menu) lists the sessions the pet can follow, this
+  // device's and the shared ones, and acts through this window.
+  const list = useSyncExternalStore(source.subscribe, source.list);
+  useEffect(() => answerMenu(), []);
+  useEffect(() => {
+    const sessions = list.filter((item) => item.kind === "shared" || item.deviceId === self?.id);
+    publishMenuState({ sessions, followed: screen === "session" ? selected : null });
+  }, [list, self?.id, screen, selected]);
+  const menuRequests = useRef({ newSession: (_: SessionKind) => {}, openSession: (_: string) => {}, setPetPrefs: (_: PetPrefs) => {} });
+  useEffect(
+    () =>
+      followMenu({
+        newSession: (kind) => menuRequests.current.newSession(kind),
+        openSession: (id) => menuRequests.current.openSession(id),
+        setPetPrefs: (prefs) => menuRequests.current.setPetPrefs(prefs),
+      }),
+    [],
+  );
+
   // An agent may install an avatar at any time, so the list is read again
   // whenever Settings opens and whenever the window comes back to the front.
   const reloadAvatars = () => {
@@ -173,6 +192,7 @@ function MainWindow() {
     if (!detail.pinned) setDetail({ ...detail, open: false, call: undefined });
   };
   const newSession = (kind: SessionKind) => openSession(source.start(kind));
+  menuRequests.current = { newSession, openSession, setPetPrefs: changePet };
 
   const menuFor = (id: string) => sessionMenu(source, t, id, { open: openSession, settings: setSettingsFor });
   const settingsSession = settingsFor === undefined ? undefined : source.conversation(settingsFor);

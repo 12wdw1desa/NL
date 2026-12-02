@@ -17,7 +17,8 @@ tauri-build.workspace = true
 [dependencies]
 # macos-private-api lets macOS windows be transparent, which the desktop pet
 # needs. The cost: apps using private APIs are not accepted by the Mac App Store.
-tauri = { workspace = true, features = ["macos-private-api"] }
+# tray-icon: NL's icon in the tray, with a menu of its own (src/menu.rs).
+tauri = { workspace = true, features = ["macos-private-api", "tray-icon"] }
 serde.workspace = true
 serde_json.workspace = true
 # The file rules of avatar packs and the Live2D runtime (src/avatars.rs).

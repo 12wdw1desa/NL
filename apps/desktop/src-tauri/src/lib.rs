@@ -6,8 +6,9 @@
 //! - `pet`: the desktop pet, a transparent, frameless, always-on-top window
 //!   that only shows the character (frontend: pet.html).
 //!
-//! The pet's right-click menu, and what closing either window does, are in
-//! pet.rs: NL keeps running while one of its windows can be seen. The NL node
+//! What closing either window does is in pet.rs: NL keeps running while one
+//! of its windows can be seen. The pet's right-click menu and the tray icon's
+//! menu are drawn in a third window, `menu` (menu.rs). The NL node
 //! will run inside this process later (see docs/architecture.md, "桌面端").
 //!
 //! On Windows the main window draws its own title bar while the system keeps
@@ -22,6 +23,7 @@ mod avatars;
 #[cfg(windows)]
 mod caption;
 mod folders;
+mod menu;
 mod pet;
 mod placement;
 mod themes;
@@ -36,11 +38,7 @@ mod themes;
 mod titlebar;
 mod webview;
 
-use tauri::{Manager, PhysicalPosition};
-
-/// Gap kept between the pet and the screen edges, in physical pixels. Large
-/// enough to clear a typical bottom taskbar or dock.
-const SCREEN_MARGIN: i32 = 64;
+use tauri::Manager;
 
 /// Builds and runs the app. Shared by the desktop binary and, through
 /// `mobile_entry_point`, by Tauri's mobile targets should they ever be used.
@@ -61,8 +59,11 @@ pub fn run() {
         // System notifications for messages that arrive while NL is in the
         // background and the pet is not shown (UI design note, section 4.14).
         .plugin(tauri_plugin_notification::init())
-        .on_menu_event(|app, event| pet::on_menu_event(app, event.id().as_ref()))
-        .on_window_event(pet::on_window_event)
+        .manage(menu::ClickThrough::default())
+        .on_window_event(|window, event| {
+            pet::on_window_event(window, event);
+            menu::on_window_event(window, event);
+        })
         // Avatar files are read on a worker thread, so that a large texture
         // never holds up the window that asked for it.
         .register_asynchronous_uri_scheme_protocol(
@@ -93,26 +94,10 @@ pub fn run() {
             if let Some(pet) = app.get_webview_window("pet") {
                 // The pet window starts hidden so it never flashes at the
                 // default position before being moved to the corner; the main
-                // window shows it unless the user hid it (pet.rs). Its size
-                // comes from tauri.conf.json because a hidden window cannot
-                // report it reliably on every platform (see placement.rs).
-                let configured = app
-                    .config()
-                    .app
-                    .windows
-                    .iter()
-                    .find(|window| window.label == "pet")
-                    .map(|window| (window.width, window.height));
-                if let (Some(monitor), Some(logical_size)) = (pet.current_monitor()?, configured) {
-                    let (x, y) = placement::bottom_right(
-                        (monitor.position().x, monitor.position().y),
-                        (monitor.size().width, monitor.size().height),
-                        placement::physical_size(logical_size, monitor.scale_factor()),
-                        SCREEN_MARGIN,
-                    );
-                    pet.set_position(PhysicalPosition::new(x, y))?;
-                }
+                // window shows it unless the user hid it (pet.rs).
+                pet::place_in_corner(&pet)?;
             }
+            menu::install_tray(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -129,7 +114,11 @@ pub fn run() {
             avatars::avatars,
             avatars::open_avatars_folder,
             avatars::open_runtime_folder,
-            pet::pet_menu,
+            menu::open_menu,
+            menu::close_menu,
+            menu::quit,
+            menu::set_click_through,
+            menu::pet_to_corner,
             pet::set_pet_shown,
             pet::open_main,
         ])
