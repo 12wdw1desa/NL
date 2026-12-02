@@ -15,8 +15,8 @@ import { useState } from "react";
 import { useI18n } from "../i18n/I18n";
 import { LOCALE_NAMES, type Locale } from "../i18n/messages";
 import { Avatar } from "../ui/Avatar";
-import { Button } from "../ui/Button";
-import { Switch } from "../ui/Switch";
+import { Button } from "@nl/ui/Button";
+import { Switch } from "@nl/ui/Switch";
 import first from "./FirstRun.module.css";
 
 interface Props {

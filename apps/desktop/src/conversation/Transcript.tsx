@@ -18,7 +18,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { Copy, Pencil, TextQuote, Undo2 } from "lucide-react";
 import { useI18n } from "../i18n/I18n";
 import { Avatar } from "../ui/Avatar";
-import { ContextMenu, menuItem, separator, type MenuEntry } from "../ui/Menu";
+import { ContextMenu, menuItem, separator, type MenuEntry } from "@nl/ui/Menu";
 import {
   Archived,
   BreakCard,

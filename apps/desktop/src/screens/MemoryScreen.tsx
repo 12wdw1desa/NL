@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { BookOpen, Bot, Download, FolderLock, Pencil, Search, Trash2, User, Wrench } from "lucide-react";
 import { useI18n } from "../i18n/I18n";
-import { Button, IconButton } from "../ui/Button";
+import { Button, IconButton } from "@nl/ui/Button";
 import type { MemoryEntry, MemorySource } from "./demo";
 import { DemoBadge } from "./parts";
 import styles from "./Screen.module.css";

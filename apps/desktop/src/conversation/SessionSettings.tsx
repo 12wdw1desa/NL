@@ -8,8 +8,8 @@
 import { useState } from "react";
 import { Dialog } from "radix-ui";
 import { useI18n } from "../i18n/I18n";
-import { Button } from "../ui/Button";
-import { Switch } from "../ui/Switch";
+import { Button } from "@nl/ui/Button";
+import { Switch } from "@nl/ui/Switch";
 import type { Conversation } from "./model";
 import styles from "./SessionSettings.module.css";
 

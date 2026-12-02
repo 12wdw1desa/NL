@@ -14,7 +14,7 @@ import { useState } from "react";
 import { Laptop, Plus, Server, ShieldAlert, Smartphone, Speaker } from "lucide-react";
 import type { Device, SessionSummary } from "../conversation/source";
 import { useI18n } from "../i18n/I18n";
-import { Button } from "../ui/Button";
+import { Button } from "@nl/ui/Button";
 import type { DeviceDetails } from "./demo";
 import { DemoBadge } from "./parts";
 import styles from "./Screen.module.css";

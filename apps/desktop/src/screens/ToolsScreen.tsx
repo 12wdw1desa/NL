@@ -12,8 +12,8 @@
 import { useState } from "react";
 import { Box, Cable, ChevronDown, ChevronRight, MonitorSmartphone, Plus, Wrench } from "lucide-react";
 import { useI18n } from "../i18n/I18n";
-import { Button } from "../ui/Button";
-import { Switch } from "../ui/Switch";
+import { Button } from "@nl/ui/Button";
+import { Switch } from "@nl/ui/Switch";
 import type { Toolset, ToolsetSource, ToolPermission } from "./demo";
 import { DemoBadge } from "./parts";
 import styles from "./Screen.module.css";

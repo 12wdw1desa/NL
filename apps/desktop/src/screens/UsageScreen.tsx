@@ -12,7 +12,7 @@
 
 import { useState } from "react";
 import { useI18n } from "../i18n/I18n";
-import { Button } from "../ui/Button";
+import { Button } from "@nl/ui/Button";
 import type { Usage } from "./demo";
 import { DemoBadge, formatNumber, formatTokens } from "./parts";
 import styles from "./Screen.module.css";

@@ -45,7 +45,7 @@ import { useI18n } from "../i18n/I18n";
 import type { MenuActions } from "../pet/channel";
 import { currentQuiet, setQuiet, type QuietChoice } from "../app/quiet";
 import type { PetPrefs, PetSize } from "../pet/look";
-import { menuStyles } from "../ui/Menu";
+import { menuStyles } from "@nl/ui/Menu";
 import styles from "./MenuWindow.module.css";
 
 export type MenuKind = "pet" | "tray";

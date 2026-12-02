@@ -42,7 +42,7 @@ import { formatSpan } from "../conversation/format";
 import type { SessionKind } from "../conversation/model";
 import { useI18n } from "../i18n/I18n";
 import type { Device, SessionSource, SessionSummary } from "../conversation/source";
-import { ContextMenu, menuItem, type MenuEntry } from "../ui/Menu";
+import { ContextMenu, menuItem, type MenuEntry } from "@nl/ui/Menu";
 import { SHARED, loadLayout, orderGroups, saveLayout, type SidebarLayout } from "./sidebarLayout";
 import styles from "./Sidebar.module.css";
 

@@ -10,7 +10,8 @@
  * "archive", a node a "device".
  */
 
-export type Locale = "en" | "zh-CN";
+export type { Locale } from "@nl/ui/i18n";
+import type { Locale } from "@nl/ui/i18n";
 
 export const en = {
   app: {

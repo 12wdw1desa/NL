@@ -12,7 +12,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useI18n } from "../i18n/I18n";
-import { Button } from "../ui/Button";
+import { Button } from "@nl/ui/Button";
 import { Composer } from "./Composer";
 import { pendingQuestion, type Quote, type ToolCall, type View } from "./model";
 import type { SessionSource } from "./source";

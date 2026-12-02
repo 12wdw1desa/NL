@@ -11,7 +11,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useI18n } from "../i18n/I18n";
 import { Avatar } from "../ui/Avatar";
-import { Button } from "../ui/Button";
+import { Button } from "@nl/ui/Button";
 import type { CharacterPack } from "./demo";
 import { DemoBadge } from "./parts";
 import styles from "./Screen.module.css";
