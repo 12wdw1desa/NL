@@ -14,8 +14,8 @@
  * play, its settings, and closing it. The tray's is about the app: the main
  * window, a new session, showing the pet, click-through (which only the tray
  * can undo, since a pet that lets clicks through gets no right click), quiet,
- * Settings, and quitting. Several items are for the demonstration and do
- * nothing yet: Say something (the pet's input), the pet's size, and quiet.
+ * Settings, and quitting. Say something opens the pet's input; the size and
+ * Do not disturb take effect at once (pet.rs, app/quiet.ts).
  */
 
 import { DropdownMenu } from "radix-ui";
@@ -43,7 +43,8 @@ import type { SessionKind } from "../conversation/model";
 import type { SessionSummary } from "../conversation/source";
 import { useI18n } from "../i18n/I18n";
 import type { MenuActions } from "../pet/channel";
-import type { PetPrefs } from "../pet/look";
+import { currentQuiet, setQuiet, type QuietChoice } from "../app/quiet";
+import type { PetPrefs, PetSize } from "../pet/look";
 import { menuStyles } from "../ui/Menu";
 import styles from "./MenuWindow.module.css";
 
@@ -58,8 +59,6 @@ export interface MenuRequest {
   clickThrough: boolean;
 }
 
-export type PetSize = "small" | "medium" | "large";
-export type Quiet = "off" | "hour" | "morning";
 
 interface Props {
   request: MenuRequest | null;
@@ -75,10 +74,15 @@ interface Props {
 
 export function MenuWindow({ request, prefs, avatars, sessions, followed, actions, onClosed }: Props) {
   const [open, setOpen] = useState(false);
-  // Demonstration only: kept here until the pet's size and quiet hours exist.
-  const [size, setSize] = useState<PetSize>("medium");
-  const [quiet, setQuiet] = useState<Quiet>("off");
-  useEffect(() => setOpen(request !== null), [request]);
+  const [quiet, setQuietState] = useState<QuietChoice>("off");
+  useEffect(() => {
+    setOpen(request !== null);
+    if (request) setQuietState(currentQuiet(new Date()));
+  }, [request]);
+  const changeQuiet = (choice: QuietChoice) => {
+    setQuiet(choice, new Date());
+    setQuietState(choice);
+  };
   if (!request) return null;
 
   const change = (next: boolean) => {
@@ -94,9 +98,9 @@ export function MenuWindow({ request, prefs, avatars, sessions, followed, action
       <DropdownMenu.Portal>
         <DropdownMenu.Content className={menuStyles.menu} align="start" side="bottom" sideOffset={2} collisionPadding={8}>
           {request.kind === "pet" ? (
-            <PetMenu prefs={prefs} avatars={avatars} sessions={sessions} followed={followed} size={size} onSize={setSize} actions={actions} />
+            <PetMenu prefs={prefs} avatars={avatars} sessions={sessions} followed={followed} actions={actions} />
           ) : (
-            <TrayMenu prefs={prefs} clickThrough={request.clickThrough} quiet={quiet} onQuiet={setQuiet} actions={actions} />
+            <TrayMenu prefs={prefs} clickThrough={request.clickThrough} quiet={quiet} onQuiet={changeQuiet} actions={actions} />
           )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -165,16 +169,12 @@ function PetMenu({
   avatars,
   sessions,
   followed,
-  size,
-  onSize,
   actions,
 }: {
   prefs: PetPrefs;
   avatars: AvatarList | null;
   sessions: readonly SessionSummary[];
   followed: string | null;
-  size: PetSize;
-  onSize: (size: PetSize) => void;
   actions: MenuActions;
 }) {
   const { t, locale } = useI18n();
@@ -197,7 +197,7 @@ function PetMenu({
   };
   return (
     <>
-      <Item icon={<MessageCircle />} label={texts.say} disabled />
+      <Item icon={<MessageCircle />} label={texts.say} onSelect={actions.openInput} />
       <Sub icon={<MessagesSquare />} label={texts.sessions}>
         {sessions.map((session) => (
           <Radio key={session.id} value={session.id} current={followed ?? ""} label={session.title} onSelect={actions.openSession} />
@@ -224,7 +224,7 @@ function PetMenu({
       </Sub>
       <Sub icon={<Scaling />} label={texts.size}>
         {(["small", "medium", "large"] as const).map((option) => (
-          <Radio key={option} value={option} current={size} label={texts.sizes[option]} onSelect={onSize} />
+          <Radio key={option} value={option} current={prefs.size} label={texts.sizes[option]} onSelect={(size: PetSize) => actions.setPetPrefs({ ...prefs, size })} />
         ))}
       </Sub>
       <Item icon={<PartyPopper />} label={texts.play} onSelect={actions.play} />
@@ -244,8 +244,8 @@ function TrayMenu({
 }: {
   prefs: PetPrefs;
   clickThrough: boolean;
-  quiet: Quiet;
-  onQuiet: (quiet: Quiet) => void;
+  quiet: QuietChoice;
+  onQuiet: (quiet: QuietChoice) => void;
   actions: MenuActions;
 }) {
   const { t } = useI18n();

@@ -13,8 +13,11 @@
 //!   (`set_pet_shown`). Every change is announced to both windows
 //!   (`SHOWN_EVENT`), so that Settings follows a pet hidden from its menu.
 
+use std::sync::Mutex;
+
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, Runtime, WebviewWindow, Window, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Runtime, WebviewWindow, Window,
+    WindowEvent,
 };
 
 use crate::placement;
@@ -28,6 +31,20 @@ pub const SHOWN_EVENT: &str = "nl-pet-shown";
 /// Gap kept between the pet and the screen edges, in physical pixels. Large
 /// enough to clear a typical bottom taskbar or dock.
 const SCREEN_MARGIN: i32 = 64;
+
+/// The pet's size as a share of the size in tauri.conf.json: 1 is medium.
+/// Settings and the pet's menu choose it (`set_pet_size`); it is not kept
+/// here across runs, since the main window sends it again when it starts.
+pub struct PetScale(pub Mutex<f64>);
+
+impl Default for PetScale {
+    fn default() -> Self {
+        Self(Mutex::new(1.0))
+    }
+}
+
+/// The sizes a pet may take, as shares of the configured size.
+const SCALES: std::ops::RangeInclusive<f64> = 0.5..=2.0;
 
 /// What closing the main window does.
 #[derive(Debug, PartialEq, Eq)]
@@ -53,19 +70,23 @@ pub fn shows_main_after_hiding_pet(main_visible: bool) -> bool {
     !main_visible
 }
 
-/// Puts the pet in the bottom-right corner of its screen.
-///
-/// Its size comes from tauri.conf.json because a hidden window cannot report
-/// it reliably on every platform (see placement.rs).
-pub fn place_in_corner<R: Runtime>(pet: &WebviewWindow<R>) -> tauri::Result<()> {
-    let configured = pet
-        .config()
+/// The pet's logical size in tauri.conf.json, times its scale.
+fn logical_size<R: Runtime>(pet: &WebviewWindow<R>) -> Option<(f64, f64)> {
+    let scale = *pet.state::<PetScale>().0.lock().ok()?;
+    pet.config()
         .app
         .windows
         .iter()
         .find(|window| window.label == PET)
-        .map(|window| (window.width, window.height));
-    if let (Some(monitor), Some(logical_size)) = (pet.current_monitor()?, configured) {
+        .map(|window| (window.width * scale, window.height * scale))
+}
+
+/// Puts the pet in the bottom-right corner of its screen.
+///
+/// Its size comes from tauri.conf.json and its scale, because a hidden
+/// window cannot report it reliably on every platform (see placement.rs).
+pub fn place_in_corner<R: Runtime>(pet: &WebviewWindow<R>) -> tauri::Result<()> {
+    if let (Some(monitor), Some(logical_size)) = (pet.current_monitor()?, logical_size(pet)) {
         let (x, y) = placement::bottom_right(
             (monitor.position().x, monitor.position().y),
             (monitor.size().width, monitor.size().height),
@@ -75,6 +96,46 @@ pub fn place_in_corner<R: Runtime>(pet: &WebviewWindow<R>) -> tauri::Result<()> 
         pet.set_position(PhysicalPosition::new(x, y))?;
     }
     Ok(())
+}
+
+/// Where a window at `position` of `old` size goes when it takes `new` size,
+/// so that its bottom-right corner stays where it was: the pet stands on its
+/// bottom edge, and grows up and to the left, away from the screen's corner.
+pub fn keep_bottom_right(position: (i32, i32), old: (u32, u32), new: (u32, u32)) -> (i32, i32) {
+    let shift = |before: u32, after: u32| i64::from(before) - i64::from(after);
+    (
+        (i64::from(position.0) + shift(old.0, new.0)) as i32,
+        (i64::from(position.1) + shift(old.1, new.1)) as i32,
+    )
+}
+
+/// Resizes the pet to `scale` times its configured size, keeping its
+/// bottom-right corner in place.
+#[tauri::command]
+pub fn set_pet_size<R: Runtime>(app: AppHandle<R>, scale: f64) -> Result<(), String> {
+    let scale = scale.clamp(*SCALES.start(), *SCALES.end());
+    if let Ok(mut current) = app.state::<PetScale>().0.lock() {
+        *current = scale;
+    }
+    let Some(pet) = app.get_webview_window(PET) else {
+        return Ok(());
+    };
+    let resize = || -> tauri::Result<()> {
+        let (Some(monitor), Some(size)) = (pet.current_monitor()?, logical_size(&pet)) else {
+            return Ok(());
+        };
+        let (width, height) = placement::physical_size(size, monitor.scale_factor());
+        let old = pet.outer_size()?;
+        let position = pet.outer_position()?;
+        let (x, y) = keep_bottom_right(
+            (position.x, position.y),
+            (old.width, old.height),
+            (width, height),
+        );
+        pet.set_size(PhysicalSize::new(width, height))?;
+        pet.set_position(PhysicalPosition::new(x, y))
+    };
+    resize().map_err(|error| error.to_string())
 }
 
 /// Shows or hides the pet, as Settings asks.
@@ -155,5 +216,19 @@ mod tests {
     fn hiding_the_pet_brings_back_a_hidden_main_window() {
         assert!(shows_main_after_hiding_pet(false));
         assert!(!shows_main_after_hiding_pet(true));
+    }
+
+    #[test]
+    fn a_resized_pet_keeps_its_bottom_right_corner() {
+        // 240 x 320 at (1600, 700) grows to 300 x 400: up and to the left.
+        assert_eq!(
+            keep_bottom_right((1600, 700), (240, 320), (300, 400)),
+            (1540, 620)
+        );
+        // Shrinking moves it down and to the right, on a screen left of the primary one too.
+        assert_eq!(
+            keep_bottom_right((-500, 100), (300, 400), (240, 320)),
+            (-440, 180)
+        );
     }
 }

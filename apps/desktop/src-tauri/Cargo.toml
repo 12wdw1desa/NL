@@ -44,3 +44,7 @@ windows = { version = "0.62", features = [
 # (src/webview.rs). The version wry uses, for the same reason.
 webview2-com = "0.39"
 
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Start at login, a setting of the desktop pet (src/lib.rs).
+tauri-plugin-autostart = "2"
+

@@ -17,6 +17,7 @@ const actions = (): MenuActions => ({
   setPetPrefs: vi.fn(),
   setPetShown: vi.fn(),
   play: vi.fn(),
+  openInput: vi.fn(),
   setClickThrough: vi.fn(),
   petToCorner: vi.fn(),
   quit: vi.fn(),
@@ -83,6 +84,21 @@ describe("the pet's menu", () => {
     await user.click(within(menu).getByRole("menuitem", { name: en.pet.menu.play }));
     expect(calls.play).toHaveBeenCalled();
     expect(onClosed).toHaveBeenCalled();
+  });
+
+  it("opens the pet's input from Say something", async () => {
+    const user = userEvent.setup();
+    const { calls, menu } = open("pet");
+    await user.click(within(menu).getByRole("menuitem", { name: en.pet.menu.say }));
+    expect(calls.openInput).toHaveBeenCalled();
+  });
+
+  it("resizes the pet through its settings", async () => {
+    const user = userEvent.setup();
+    const { calls, menu } = open("pet");
+    await user.click(within(menu).getByRole("menuitem", { name: en.pet.menu.size }));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: en.pet.menu.sizes.large }));
+    expect(calls.setPetPrefs).toHaveBeenCalledWith({ ...DEFAULT_PET, size: "large" });
   });
 
   it("lists the sessions the pet can follow, checking the followed one, and opens another", async () => {

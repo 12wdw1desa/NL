@@ -30,13 +30,17 @@ import { avatarFileUrl, checkAvatar, loadAvatars, runtimeFileUrl, type AvatarLis
 import { shouldStartDrag, type Point } from "../drag";
 import { useI18n } from "../i18n/I18n";
 import { Avatar, type AvatarCue } from "../ui/Avatar";
-import { followPlay, openMainWindow, openPetMenu, subscribePet, type PetMessage } from "./channel";
+import { followPlay, followStatus, openMainWindow, openPetMenu, petRequests, subscribePet, type PetMessage, type PetStatus } from "./channel";
 import { chooseLook, loadPetPrefs, lookId, type Look } from "./look";
 import { PetBubble } from "./PetBubble";
+import { PetActivity, PetApproval, PetInput } from "./PetPanels";
 import styles from "./PetWindow.module.css";
 
 /** The ball's share of the window's shorter side. */
 const BALL_SHARE = 0.62;
+
+/** How long a click waits for a second one before it opens the input, in milliseconds. */
+export const CLICK_MS = 280;
 
 /** How long a double click's play lasts, in milliseconds (the ball's `joy` in Avatar.module.css). */
 export const PLAY_MS = 1200;
@@ -51,10 +55,16 @@ export function PetWindow() {
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState<PetMessage | null>(null);
+  const [status, setStatus] = useState<PetStatus>({ activity: null, approval: null });
+  const [inputOpen, setInputOpen] = useState(false);
+  /** A click waits this long to see whether it is the first of a double click, which plays instead. */
+  const clickTimer = useRef<number | undefined>(undefined);
   const view = useRef<AvatarView | null>(null);
   const pressedAt = useRef<Point | null>(null);
 
   useEffect(() => subscribePet(setCue, setPrefs, setMessage), []);
+  useEffect(() => followStatus(setStatus, () => setInputOpen(true)), []);
+  useEffect(() => () => window.clearTimeout(clickTimer.current), []);
   useEffect(() => {
     let current = true;
     setFailed(new Set());
@@ -134,7 +144,15 @@ export function PetWindow() {
         pressedAt.current = { x: event.screenX, y: event.screenY };
         pointer("press");
       }}
-      onDoubleClick={play}
+      onClick={(event) => {
+        if (event.detail !== 1) return;
+        window.clearTimeout(clickTimer.current);
+        clickTimer.current = window.setTimeout(() => setInputOpen(true), CLICK_MS);
+      }}
+      onDoubleClick={() => {
+        window.clearTimeout(clickTimer.current);
+        play();
+      }}
       onContextMenu={(event) => {
         event.preventDefault();
         openPetMenu();
@@ -147,7 +165,16 @@ export function PetWindow() {
       ) : (
         <PackView key={lookId(look)} look={look} cue={cue} view={view} onFail={(id) => setFailed((before) => new Set(before).add(id))} />
       )}
-      {message && (
+      {inputOpen ? (
+        <PetInput onSend={petRequests.send} onClose={() => setInputOpen(false)} />
+      ) : status.approval ? (
+        <PetApproval
+          name={status.approval.name}
+          action={status.approval.action}
+          onAnswer={(decision) => status.approval && petRequests.answer(status.approval.session, status.approval.id, decision)}
+          onDetails={() => status.approval && petRequests.details(status.approval.session)}
+        />
+      ) : message ? (
         <PetBubble
           key={message.id}
           text={message.text}
@@ -157,7 +184,9 @@ export function PetWindow() {
           }}
           onDone={() => setMessage(null)}
         />
-      )}
+      ) : status.activity ? (
+        <PetActivity text={status.activity} />
+      ) : null}
     </div>
   );
 }

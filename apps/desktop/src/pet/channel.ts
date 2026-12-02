@@ -33,8 +33,14 @@ const OPEN_SETTINGS = "nl-open-settings";
 const NEW_SESSION = "nl-new-session";
 const OPEN_SESSION = "nl-open-session";
 const SET_PREFS = "nl-pet-set-prefs";
-/** Sent by the menu window to the pet: play, as a double click does. */
+/** Sent by the menu window to the pet: play, as a double click does; open the input. */
 const PLAY = "nl-pet-play";
+const OPEN_INPUT = "nl-pet-open-input";
+/** Sent by the main window to the pet: its activity line and approval card. */
+const STATUS = "nl-pet-status";
+/** Sent by the pet to the main window: the user's words, an approval's answer. */
+const PET_SEND = "nl-pet-send";
+const PET_ANSWER = "nl-pet-answer";
 /** What the pet's menu lists, sent by the main window to the menu window, which asks for it when it starts. */
 const MENU_STATE = "nl-menu-state";
 const MENU_READY = "nl-menu-ready";
@@ -73,8 +79,76 @@ export function publishPrefs(prefs: PetPrefs) {
 /** Main window: answers a pet that has just started with the current cue. Returns the function that stops answering. */
 export function answerPet(): () => void {
   if (!isTauri()) return () => {};
-  const stop = listen(READY, () => publishCue(lastCue));
+  const stop = listen(READY, () => {
+    publishCue(lastCue);
+    publishStatus(lastStatus);
+  });
   return () => void stop.then((unlisten) => unlisten());
+}
+
+/** What the pet shows besides its cue (note, section 6). */
+export interface PetStatus {
+  /** What the character is doing, while it works: a short line beside the pet. */
+  activity: string | null;
+  /** An approval waiting in the session the pet follows: a small card beside the pet. */
+  approval: { session: string; id: string; action: string; name: string } | null;
+}
+
+let lastStatus: PetStatus = { activity: null, approval: null };
+
+/** Main window: tells the pet what to show besides its cue. */
+export function publishStatus(status: PetStatus) {
+  lastStatus = status;
+  if (isTauri()) emitTo(PET, STATUS, status).catch(() => {});
+}
+
+/** Pet window: follows the status, and the pet menu's Say something. Returns the function that stops following. */
+export function followStatus(onStatus: (status: PetStatus) => void, onOpenInput: () => void): () => void {
+  if (!isTauri()) return () => {};
+  const listeners = [listen<PetStatus>(STATUS, (event) => onStatus(event.payload)), listen(OPEN_INPUT, () => onOpenInput())];
+  return () => {
+    for (const listener of listeners) void listener.then((unlisten) => unlisten());
+  };
+}
+
+/** Pet window: what its input and approval card ask of the main window. */
+export const petRequests = {
+  /** Sends the user's words to this device's most recently active session, or a new one. */
+  send: (text: string) => {
+    if (isTauri()) emitTo(MAIN, PET_SEND, text).catch(() => {});
+  },
+  answer: (session: string, id: string, decision: "allowed" | "denied") => {
+    if (isTauri()) emitTo(MAIN, PET_ANSWER, { session, id, decision }).catch(() => {});
+  },
+  /** Opens the session in the main window, as the approval card's Details asks. */
+  details: (session: string) => toMain(OPEN_SESSION, session),
+};
+
+/** Main window: follows the pet's requests. Returns the function that stops following. */
+export function followPetRequests(requests: {
+  send: (text: string) => void;
+  answer: (session: string, id: string, decision: "allowed" | "denied") => void;
+}): () => void {
+  if (!isTauri()) return () => {};
+  const listeners = [
+    listen<string>(PET_SEND, (event) => requests.send(event.payload)),
+    listen<{ session: string; id: string; decision: "allowed" | "denied" }>(PET_ANSWER, (event) =>
+      requests.answer(event.payload.session, event.payload.id, event.payload.decision),
+    ),
+  ];
+  return () => {
+    for (const listener of listeners) void listener.then((unlisten) => unlisten());
+  };
+}
+
+/** Main window: resizes the pet to `scale` times its configured size (pet.rs). */
+export function setPetSize(scale: number) {
+  if (isTauri()) invoke("set_pet_size", { scale }).catch(() => {});
+}
+
+/** Whether the pet lets clicks through now (menu.rs); false outside the desktop app. */
+export async function clickThrough(): Promise<boolean> {
+  return isTauri() ? invoke<boolean>("click_through") : false;
 }
 
 /** Main window: shows or hides the pet. */
@@ -180,6 +254,9 @@ export const menuActions = {
   setPetShown: (shown: boolean) => setPetShown(shown),
   play: () => {
     if (isTauri()) emitTo(PET, PLAY, null).catch(() => {});
+  },
+  openInput: () => {
+    if (isTauri()) emitTo(PET, OPEN_INPUT, null).catch(() => {});
   },
   setClickThrough: (on: boolean) => {
     if (isTauri()) invoke("set_click_through", { on }).catch(() => {});

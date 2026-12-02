@@ -146,6 +146,12 @@ pub fn set_click_through<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(), 
     Ok(())
 }
 
+/// Whether the pet lets clicks through now, for Settings.
+#[tauri::command]
+pub fn click_through<R: Runtime>(app: AppHandle<R>) -> bool {
+    app.state::<ClickThrough>().0.load(Ordering::Relaxed)
+}
+
 /// Puts the pet back in the bottom-right corner of its screen.
 #[tauri::command]
 pub fn pet_to_corner<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {

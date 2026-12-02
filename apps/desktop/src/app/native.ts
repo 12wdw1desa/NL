@@ -9,6 +9,7 @@
  */
 
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import type { Mode } from "@nl/tokens";
 import { pixelHex } from "./appearance";
 import { isWindows, setTitlebarColor, watchTitlebarInsets } from "./titlebar/titlebar.js";
@@ -32,6 +33,16 @@ export interface CustomThemes {
 /** Whether the page runs inside the desktop app. */
 export function inDesktopApp(): boolean {
   return isTauri();
+}
+
+/** Whether NL starts at login (tauri-plugin-autostart), or null outside the desktop app. */
+export async function autostartEnabled(): Promise<boolean | null> {
+  return isTauri() ? isEnabled() : null;
+}
+
+export async function setAutostart(on: boolean): Promise<void> {
+  if (!isTauri()) return;
+  await (on ? enable() : disable());
 }
 
 /** The custom themes and their folder, or null outside the desktop app. */

@@ -59,7 +59,15 @@ pub fn run() {
         // System notifications for messages that arrive while NL is in the
         // background and the pet is not shown (UI design note, section 4.14).
         .plugin(tauri_plugin_notification::init())
+        // Start at login (Settings > Desktop pet), through each system's own
+        // mechanism: the Run key on Windows, a launch agent on macOS, an
+        // autostart entry on Linux.
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .manage(menu::ClickThrough::default())
+        .manage(pet::PetScale::default())
         .on_window_event(|window, event| {
             pet::on_window_event(window, event);
             menu::on_window_event(window, event);
@@ -118,6 +126,8 @@ pub fn run() {
             menu::close_menu,
             menu::quit,
             menu::set_click_through,
+            menu::click_through,
+            pet::set_pet_size,
             menu::pet_to_corner,
             pet::set_pet_shown,
             pet::open_main,

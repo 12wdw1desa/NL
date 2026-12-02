@@ -17,6 +17,11 @@ describe("where a message goes besides its session", () => {
     expect(deliveryFor({ focused: false, petShown: false, notifications: true })).toBe("notification");
     expect(deliveryFor({ focused: false, petShown: false, notifications: false })).toBe("none");
   });
+
+  it("goes nowhere else while do not disturb holds", () => {
+    expect(deliveryFor({ focused: false, petShown: true, notifications: true, quiet: true })).toBe("none");
+    expect(deliveryFor({ focused: false, petShown: false, notifications: true, quiet: true })).toBe("none");
+  });
 });
 
 describe("new messages", () => {
