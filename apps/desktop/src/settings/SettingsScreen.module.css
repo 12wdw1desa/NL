@@ -348,3 +348,10 @@
   user-select: all;
   -webkit-user-select: all;
 }
+
+/* A row of buttons, such as the account's. */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nl-space-2);
+}

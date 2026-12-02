@@ -37,6 +37,13 @@ import { Sidebar, type Screen } from "../sidebar/Sidebar";
 import { applyCustomCss, useAppearance } from "./appearance";
 import { customThemes, openCustomThemesFolder, syncCaption, watchTitlebar, type CustomThemes } from "./native";
 import { ScreenTitle, TitleBar } from "./TitleBar";
+import { CharacterScreen } from "../screens/CharacterScreen";
+import { demoData } from "../screens/demo";
+import { DevicesScreen } from "../screens/DevicesScreen";
+import { FirstRun } from "../screens/FirstRun";
+import { MemoryScreen } from "../screens/MemoryScreen";
+import { ToolsScreen } from "../screens/ToolsScreen";
+import { UsageScreen } from "../screens/UsageScreen";
 import styles from "./App.module.css";
 
 export function App() {
@@ -48,6 +55,9 @@ export function App() {
     </I18nProvider>
   );
 }
+
+/** Where the first run's completion is kept. */
+const FIRST_RUN_KEY = "nl.firstRun";
 
 /** Where the idle time is kept. */
 const IDLE_LIMIT_KEY = "nl.idleLimit";
@@ -77,6 +87,9 @@ function MainWindow() {
   const [detail, setDetail] = useState<{ open: boolean; pinned: boolean; call?: ToolCall }>({ open: false, pinned: false });
   // The session whose settings dialog is open.
   const [settingsFor, setSettingsFor] = useState<string>();
+  // The first-run walkthrough shows once on this device, and again from Settings > Account > Sign out.
+  const [firstRun, setFirstRun] = useState(() => globalThis.localStorage?.getItem(FIRST_RUN_KEY) !== "done");
+  const demo = demoData(locale);
   const conversation = useSyncExternalStore(source.subscribe, () => source.conversation(selected));
   const devices = useSyncExternalStore(source.subscribe, source.devices);
   const self = devices.find((device) => device.self);
@@ -203,6 +216,7 @@ function MainWindow() {
 
   const screenTitles: Record<Exclude<Screen, "session">, string> = {
     archive: t.archive.title,
+    character: t.screens.character.title,
     memory: t.sidebar.memory,
     tools: t.sidebar.tools,
     devices: t.sidebar.devicesScreen,
@@ -227,6 +241,21 @@ function MainWindow() {
     case "archive":
       main = <ArchiveScreen source={source} onOpenSession={openSession} menuFor={menuFor} />;
       break;
+    case "character":
+      main = <CharacterScreen key={locale} packs={demo.packs} />;
+      break;
+    case "memory":
+      main = <MemoryScreen key={locale} {...demo.memory} />;
+      break;
+    case "tools":
+      main = <ToolsScreen key={locale} toolsets={demo.toolsets} />;
+      break;
+    case "devices":
+      main = <DevicesScreen key={locale} devices={devices} sessions={list} details={demo.devices} />;
+      break;
+    case "usage":
+      main = <UsageScreen data={demo.usage} />;
+      break;
     case "settings":
       main = (
         <SettingsScreen
@@ -246,15 +275,10 @@ function MainWindow() {
           onReloadAvatars={reloadAvatars}
           onOpenAvatarsFolder={() => void openAvatarsFolder()}
           onOpenRuntimeFolder={() => void openRuntimeFolder()}
+          onSignOut={() => setFirstRun(true)}
         />
       );
       break;
-    default:
-      main = (
-        <main className={styles.placeholder} aria-label={screenTitles[screen]}>
-          <p>{t.placeholder.body}</p>
-        </main>
-      );
   }
 
   return (
@@ -313,6 +337,16 @@ function MainWindow() {
             source.rename(settingsFor, title);
             source.setAcceptsTasks(settingsFor, acceptsTasks);
             setSettingsFor(undefined);
+          }}
+        />
+      )}
+      {firstRun && (
+        <FirstRun
+          gateway={demo.gateway}
+          deviceName={self?.name ?? ""}
+          onDone={() => {
+            globalThis.localStorage?.setItem(FIRST_RUN_KEY, "done");
+            setFirstRun(false);
           }}
         />
       )}

@@ -49,6 +49,8 @@ interface Props {
   onReloadAvatars: () => void;
   onOpenAvatarsFolder: () => void;
   onOpenRuntimeFolder: () => void;
+  /** Opens the first-run walkthrough again (a demonstration until sign-in exists). */
+  onSignOut: () => void;
 }
 
 /** A row of mutually exclusive choices (Radix ToggleGroup: arrow keys move between them). */
@@ -127,6 +129,7 @@ export function SettingsScreen({
   onReloadAvatars,
   onOpenAvatarsFolder,
   onOpenRuntimeFolder,
+  onSignOut,
 }: Props) {
   const { t, locale, setLocale } = useI18n();
   const themeLabel = useId();
@@ -210,6 +213,19 @@ export function SettingsScreen({
               <code className={styles.folder}>{custom.folder}</code>
             </>
           )}
+        </Section>
+
+        <Section title={t.screens.account.title}>
+          <p className={styles.hint}>{t.screens.account.signedIn("me@example.org", "nl.example.org")}</p>
+          <div className={styles.buttons}>
+            <Button size="sm" onClick={onSignOut}>
+              {t.screens.account.signOut}
+            </Button>
+            <Button size="sm">{t.screens.account.export}</Button>
+            <Button size="sm" variant="danger">
+              {t.screens.account.delete}
+            </Button>
+          </div>
         </Section>
 
         <Section title={t.settings.language}>

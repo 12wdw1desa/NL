@@ -29,6 +29,7 @@ import {
   Search,
   Server,
   Settings,
+  Smile,
   MessageCircleQuestionMark,
   ShieldQuestionMark,
   Smartphone,
@@ -46,7 +47,7 @@ import { SHARED, loadLayout, orderGroups, saveLayout, type SidebarLayout } from 
 import styles from "./Sidebar.module.css";
 
 /** The screens of the main window besides a session (section 5). */
-export type Screen = "session" | "archive" | "memory" | "tools" | "devices" | "usage" | "settings";
+export type Screen = "session" | "archive" | "character" | "memory" | "tools" | "devices" | "usage" | "settings";
 
 interface Props {
   source: SessionSource;
@@ -121,6 +122,7 @@ export function Sidebar({ source, selected, screen, onSelect, onScreen, menuFor,
 
   const nav: Array<{ screen: Screen; label: string; icon: ReactNode; count?: number }> = [
     { screen: "archive", label: t.sidebar.archive, icon: <Archive aria-hidden />, count: archive.length },
+    { screen: "character", label: t.sidebar.character, icon: <Smile aria-hidden /> },
     { screen: "memory", label: t.sidebar.memory, icon: <Brain aria-hidden /> },
     { screen: "tools", label: t.sidebar.tools, icon: <Wrench aria-hidden /> },
     { screen: "devices", label: t.sidebar.devicesScreen, icon: <MonitorSmartphone aria-hidden /> },

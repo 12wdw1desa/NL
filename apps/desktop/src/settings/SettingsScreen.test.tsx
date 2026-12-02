@@ -51,6 +51,7 @@ function Settings({
         onReloadAvatars={() => {}}
         onOpenAvatarsFolder={() => {}}
         onOpenRuntimeFolder={onOpenRuntimeFolder}
+        onSignOut={() => {}}
       />
     </I18nProvider>
   );
