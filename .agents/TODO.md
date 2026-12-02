@@ -26,7 +26,7 @@ Outstanding work. Stages, exit criteria, spikes, and budgets are in [plan/roadma
 - [ ] The main window's title bar beyond Windows 11, where it was measured and passed the title bar checks (build 26300, 2026-11-19): on Windows 10, untried, DWM is expected to refuse `DWMWA_CAPTION_COLOR`, which leaves the system-caption fallback (src-tauri/src/caption.rs), unseen on any machine so far and blind to "Show accent color on title bars"; on macOS the Overlay style still needs room for the traffic lights and drag regions (`data-tauri-drag-region`), untried without a Mac; on Linux the page's bar sits below the window manager's, unchecked.
 - [ ] `[pattern]` The first phone screen as a shell with widget and golden tests. Then the remaining phone screens, following it.
 - [ ] Phone: a message that arrives while the app is in the background shows beside the floating pet when the user turned it on (Android only; iOS has no floating windows), and as a system notification otherwise, on by default and with a switch to turn it off (UI design note, 4.14). The desktop does this already (apps/desktop/src/app/background.ts).
-- [ ] The gateway's user site and admin site as shells on two ports, built from the shared components (UI design note, section 8).
+- [x] The gateway's user site and admin site as shells, built from the shared components (UI design note, section 8; `web/gateway`, 2026-12-02). Serving them on two ports from the gateway binary is Stage 2 work. The desktop's devices and usage screens still duplicate the sites' and should move into `web/ui` when Stage 2 wires them.
 - [ ] Device faces: the cue set on a small screen and on LEDs, shown in `web/stage`.
 
 ## Spikes

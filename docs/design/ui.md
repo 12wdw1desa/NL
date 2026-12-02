@@ -289,6 +289,8 @@ Every action is reachable from the keyboard, with shortcuts for new session, sea
 
 The desktop app shows the same account screens from the same components, and the phone has Flutter versions of them. Proposal: the API that nodes use is served on the user site's port, under its own path.
 
+**Built as shells (2026-12-02):** both sites are in `web/gateway`, one page each (`user.html`, `admin.html`), on a fake gateway behind the interfaces in `src/shared/gateway.ts`. They use the default theme, light or dark as the browser prefers, and keep the page shown in the URL's hash. Sign-in is an email and a password until the trust design decides (question 1). The desktop's devices and usage screens still have their own copies; they move into `web/ui` when Stage 2 wires both ends to the same gateway calls.
+
 **Admin site**, for the operator:
 
 - **First-run setup** of a new gateway: create the operator account, add the DeepSeek key, and choose the sign-up policy (open, invite only, or closed).
@@ -356,7 +358,7 @@ Avatars side by side never move in step. With reduced motion the ball keeps stil
 
 ## 12. How it is built
 
-- **Framework** *(user, 2026-11-18; reserved decision 5)*: React with TypeScript for the desktop windows and the gateway's two sites, which share one component package (proposal: `web/ui`), CSS Modules over the token variables, and Radix primitives for menus, popovers, dialogs, and tooltips, which are accessible by default. The reason is that it is the most widely known stack, so the cheaper models that will build most of NL write it most reliably ([tech-choice-criteria](../../.agents/memory/tech-choice-criteria.md)). The phone uses Flutter widgets themed entirely from the tokens, not stock Material looks.
+- **Framework** *(user, 2026-11-18; reserved decision 5)*: React with TypeScript for the desktop windows and the gateway's two sites, which share one component package (`web/ui`: buttons, switches, menus, scrollbars, and the language provider), CSS Modules over the token variables, and Radix primitives for menus, popovers, dialogs, and tooltips, which are accessible by default. The reason is that it is the most widely known stack, so the cheaper models that will build most of NL write it most reliably ([tech-choice-criteria](../../.agents/memory/tech-choice-criteria.md)). The phone uses Flutter widgets themed entirely from the tokens, not stock Material looks.
 - **Interfaces with fakes** (E2). Every screen reads from and acts on an interface. The conversation source plays scripted event streams: a plain chat, a turn with tool calls, an approval, a task, an error, a very long conversation, each in both languages. A fake gateway client serves the account, devices, usage, memory files, and summaries, and a fake setup layer stands in for Bluetooth. A later stage swaps a fake for the real thing without touching the screen.
 - **Gallery.** A development-only page in each app shows every screen in every state, in both languages, in light and dark, and in every theme. CI captures it headless (Playwright for the web code, golden tests for Flutter) and runs automated accessibility checks on the web code. The screenshots are what the user reviews.
 - **Order of work:** tokens, cues, and the default avatar; the conversation screen as the pattern; the rest of the main window; the pet; the phone; the gateway's two sites; the device faces.

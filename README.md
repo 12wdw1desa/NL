@@ -43,6 +43,8 @@ These decisions are settled, though most are not implemented yet. [docs/architec
 | `apps/client` | Mobile app (Android, iOS) | Flutter |
 | `web/stage` | Avatar renderer: light (images) and Live2D, shared by desktop and mobile | TypeScript + Vite |
 | `skills/nl-avatar` | Agent skill that turns art into an avatar pack, with the pack format and its checker ([avatars](docs/avatars.md)) | TypeScript (Node) |
+| `web/ui` | React components shared by the desktop windows and the gateway's sites | React + TypeScript |
+| `web/gateway` | The gateway's user site and admin site, embedded in the gateway | React + TypeScript + Vite |
 | `web/tokens` | Design tokens for the web code, and the generator that writes every platform's copy during the build | TypeScript |
 | `design/` | The design tokens: the one source of colors, type, spacing, and motion for every UI | JSON (W3C design tokens) |
 | `firmware/esp32` | ESP32-S3 firmware | Rust + ESP-IDF |
