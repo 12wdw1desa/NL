@@ -85,7 +85,7 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 **Build:**
 - The sign-in and enrollment design, approved before any of it is coded (reserved decision 1; the spike "trust design"): [0002](../../docs/design/0002-gateway-trust-and-admin.md), approved 2026-12-05. It adds the host CLI, which initializes a gateway before its sites answer, and defers account recovery and open sign-up until mail exists.
 - Accounts and sign-in for people; enrollment of nodes (desktop, phone, server, and devices by pairing code); the node registry with presence (T2). Accounts are sealed from the first table (S6).
-- The vault and the model proxy (T3), borrowing from mature API gateways such as sub2api where their design fits ([reference-designs](../memory/reference-designs.md)). Keys are encrypted at rest. The proxy adds the key and enforces limits (E7); provider-specific logic stays in the node's adapters (E5).
+- The vault and the model proxy (T3), borrowing from mature API gateways such as sub2api where their design fits ([reference-designs](../memory/reference-designs.md)). Keys are encrypted at rest. The proxy adds the key and enforces limits (E7). *(user, 2026-12-05)* It is the gateway's service core: the provider adapters live here (DeepSeek and a fake), and nodes speak the NL model protocol to it (E5, [0003](../../docs/design/0003-modules-entries-and-context-tools.md)).
 - The gateway's API specified in the repository, with tests (P1). PostgreSQL and Redis (E4), with a compose file for development and disposable service containers in CI.
 - The sign-in, account, nodes, keys, and usage screens from Stage 1 wired to the real gateway.
 - A container image, configuration, and a self-hosting guide.
@@ -105,10 +105,10 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 **Goal:** A signed-in person chats with the character in the main window while the pet reacts, and can stop and come back to the conversation.
 
 **Build:**
-- The harness core as one crate that depends on no particular runtime or operating system (E1, P2, P6): the turn loop, event-driven and interruptible (P7), able to call tools from the start, with only built-in tools for now.
+- The modules of [0003](../../docs/design/0003-modules-entries-and-context-tools.md): the NL model protocol in `nl-proto`, the link (`nl-link`), the loop (`nl-core`), and the harness (`nl-harness`), none tied to a runtime or operating system (E1, P2, P6). The loop is event-driven and interruptible (P7) and able to call tools from the start, with only built-in tools for now.
 - The prompt layout (M1 to M3) and the session record as local, append-only JSONL with its history flag (S2, S9); a checkpoint at every step, with rewinding, editing, versions, and branches over the record (M2; user, 2026-11-19; [distributed-design](../memory/distributed-design.md)); replay from the record (E3).
-- The DeepSeek adapter, which reaches the provider through the gateway's proxy, and a scripted fake (E2, E5). The spike "provider cache" runs first.
-- Compaction at the compaction threshold, as a fork (M4, S5), and the output threshold below it (M7).
+- A scripted fake model behind the gateway's model protocol (E2, E5); the DeepSeek adapter is in the gateway (Stage 2). The spike "provider cache" runs first.
+- Compaction at the compaction threshold, as a fork (M4, S5), and the output threshold below it (M7); the `milestone` and `compact` tools and the four framings of summaries (user, 2026-12-05; 0003, section 4).
 - The message and finish tools (M5): messages stream into bubbles from the tool's arguments, working text goes only to the full view, and a turn ends only through finish.
 - The fixed tool surface (M6, [tool-system](../memory/tool-system.md)): the core tools, and tool_search and use_tool over the built-in toolsets.
 - Two shells over the same core: a command-line one, used by end-to-end tests, and the desktop one, with the core embedded in the Tauri backend and the chat, character, and pet screens wired.
@@ -265,7 +265,7 @@ This track depends on hardware. It runs beside the main line whenever hardware a
 
 **Build:**
 - The board is chosen when this step starts (user decision, 2026-11-16). The spike "device harness" runs first on that board.
-- The harness core on the device (P2, P6): it enrolls with a pairing code, signs in, and runs the voice turn itself, reaching recognition, the model, and synthesis through the gateway. It keeps as much of the session record as its storage allows; the gateway's compact covers the rest (S5).
+- The device as an entry (user, 2026-12-05; P2, P6; 0003): `nl-link` on the device enrolls with a pairing code, signs in, and streams voice up and messages, speech, and cues down. It runs no harness and keeps no session record; its sessions run elsewhere, in the gateway by the proposal in 0003.
 - Firmware as a thin shell (E1): Wi-Fi provisioning, wake word, capture and playback, cues on an LED or a screen, signed updates with rollback (T8). Full-duplex voice with barge-in on boards that have an echo reference; push-to-talk or half-duplex on the others (P3).
 - One voice at a time when several nodes hear the same utterance (product rule 2).
 - Device affordances: the device's typed properties, commands, and events, with safe ranges enforced on the device (T7), offered as tools locally and, once Stage 5 is done, to the user's other nodes (S8).

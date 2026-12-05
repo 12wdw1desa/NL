@@ -5,10 +5,10 @@ metadata:
   type: project
   scope: The harness on every node and the gateway services behind it
   status: active
-  last_verified: 2026-11-30
+  last_verified: 2026-12-05
 ---
 
-Execution is distributed and memory is central. Every node runs the harness and its own sessions. One shared file system per account, reached through the gateway, holds the memory and the compacts. A conversation is carried from one node to another by memory and a compact, never by copying the transcript. The binding rules are S1 to S9 and M1 to M4 in [[architecture-invariants]]; this entry explains how the parts work together and what was rejected.
+Execution is distributed and memory is central. Every node runs the harness and its own sessions, except a microcontroller, which is an entry whose sessions run elsewhere (below). One shared file system per account, reached through the gateway, holds the memory and the compacts. A conversation is carried from one node to another by memory and a compact, never by copying the transcript. The binding rules are S1 to S9 and M1 to M4 in [[architecture-invariants]]; this entry explains how the parts work together and what was rejected.
 
 ## What lives where
 
@@ -30,7 +30,11 @@ Execution is distributed and memory is central. Every node runs the harness and 
 - **Looking back.** The compacts folder is the archive of past conversations. The harness can search it and read from it.
 - **Remote capabilities.** A node that is short of something calls a remote node, in one of two sizes: a tool call, answered at once, or a task, which the remote node runs as a sub-agent in a session of its own and answers with a result. Calls go through the gateway first; direct routes between nodes are an optimization added last.
 
-Three kinds of fork reuse a session's whole prompt and add one instruction, so that they hit the provider's prefix cache: the memory judgment, the organizing fork, and the compact. The gateway's fallback compact works the same way on the request it kept.
+Three kinds of fork reuse a session's whole prompt and add one instruction, so that they hit the provider's prefix cache: the memory judgment, the organizing fork, and the compact. The gateway's fallback compact works the same way on the request it kept. *(user, 2026-12-05)* The model can summarize too, with `milestone` (a finished part of the work, appended without removing anything) and `compact` (the context above is no longer needed); each kind of summary gets its own framing ([docs/design/0003](../../docs/design/0003-modules-entries-and-context-tools.md), section 4).
+
+## Microcontrollers are entries
+
+*(user, 2026-12-05)* A microcontroller has no room for sessions or files and very little processing power, so it runs no harness. It is a pure entry: it signs in, carries the user's voice or text up and the character's messages and cues down, and offers what it has as remote tools. Its sessions' records are at the gateway, as a shared session's are. *Proposal* (0003, section 3): the gateway runs its turns, so the device stays complete with only a gateway account (S7). **How to apply:** never put a session, a file, or a transcript on a microcontroller; size everything that runs there for very weak hardware.
 
 ## Sessions are short-lived, shared or per device, and dispatch tasks
 

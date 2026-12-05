@@ -10,7 +10,7 @@ Outstanding work. Stages, exit criteria, spikes, and budgets are in [plan/roadma
 ## Stage 0: Ground
 
 - [ ] Rewrite docs/architecture.md, and the design sections of README.md and README.zh-CN.md, from [memory/distributed-design.md](memory/distributed-design.md) and architecture-invariants. They predate the distributed design and are wrong in many places. Write the new docs/architecture.md in English; a zh-CN translation is optional. What must change:
-  - every node runs the harness, the ESP32 and the phone included (the docs say the ESP32 only handles audio and the phone runs no agent loop);
+  - every node runs the harness, the phone included (the docs say the phone runs no agent loop); an ESP32 is an entry with no harness, whose sessions run elsewhere (user, 2026-12-05; docs/design/0003);
   - the gateway is trusted and required: it is the login system, holds the keys, calls the models, and stores the shared file system (the docs promise end-to-end encryption that hides conversations from the gateway);
   - sessions are local JSONL; memory and compacts live in the shared file system; describe urgent and normal memory, forks, compacts, and remote capabilities;
   - nodes reach each other through the gateway first, with direct routes last (the docs put the connection ladder at the centre);
@@ -26,6 +26,8 @@ Outstanding work. Stages, exit criteria, spikes, and budgets are in [plan/roadma
 - [ ] The main window's title bar beyond Windows 11, where it was measured and passed the title bar checks (build 26300, 2026-11-19): on Windows 10, untried, DWM is expected to refuse `DWMWA_CAPTION_COLOR`, which leaves the system-caption fallback (src-tauri/src/caption.rs), unseen on any machine so far and blind to "Show accent color on title bars"; on macOS the Overlay style still needs room for the traffic lights and drag regions (`data-tauri-drag-region`), untried without a Mac; on Linux the page's bar sits below the window manager's, unchecked.
 - [x] The gateway's user site and admin site as shells, built from the shared components (UI design note, section 8; `web/gateway`, 2026-12-02). Serving them on two ports from the gateway binary is Stage 2 work. The desktop's devices and usage screens still duplicate the sites' and should move into `web/ui` when Stage 2 wires them.
 - [ ] Device faces: the cue set on a small screen and on LEDs, shown in `web/stage`.
+
+- [ ] Review [docs/design/0003-modules-entries-and-context-tools.md](../docs/design/0003-modules-entries-and-context-tools.md) with the user: the module cut, an entry's turns running in the gateway, when marked stretches are dropped, and the names of the context tools (its section 7).
 
 ## Spikes
 

@@ -1,0 +1,122 @@
+# Modules, microcontroller entries, and the context tools
+
+**Status: proposed, 2026-12-05.** Sections 1 to 3 record what the user decided on 2026-12-05 and how the agent proposes to cut the code along those lines; section 4 records two tools the user designed. Items marked *proposal* are the agent's and wait for the user. The rules this changes (P2, P6, E1, E5, S2, S5, M6) were amended in [architecture-invariants](../../.agents/memory/architecture-invariants.md) the same day.
+
+## 1. What the user decided
+
+- **The gateway's service core makes the model requests.** It speaks every upstream protocol (DeepSeek first, others as they are added), holds the keys, enforces the limits, and keeps each session's last request. Nodes speak one NL protocol to the gateway and know no provider. *Why:* upstream protocols differ, and a device that is hard to update should never need new firmware because a provider changed.
+- **A microcontroller is an entry, not a node that runs the harness.** It has no room for sessions or files and very little processing power. It signs in, carries the user's voice or text up and the character's messages and cues down, and offers what it has (speaker, screen, LEDs, sensors, actuators) as remote tools. Its sessions' records live at the gateway, and its turns run elsewhere. Everything on it must be sized for very weak hardware.
+- **The agent loop and the distributed part are kept very light.** The harness, everything else (sessions, compaction, memory, the tool system), is a separate module above them.
+- **The shared file system is a module of its own.**
+- **Two context tools**, `milestone` and `compact`, described in section 4.
+
+## 2. Modules
+
+| Module | Crate | Runs on | What it holds |
+|---|---|---|---|
+| Contracts | `nl-proto` (exists) | Everywhere | The messages between the ends (P1), including the NL model protocol of section 3 |
+| Link | `nl-link` (new) | Everywhere, microcontrollers included; `no_std` with `alloc` | The node's side of the gateway connection: credential and refresh (0002), connect and reconnect, heartbeat, a stream of input up and messages and cues down, incoming remote tool calls handed to the node's own handlers, enrollment events and notices received. Bounded buffers and no per-message allocation growth |
+| Loop | `nl-core` (new) | Wherever a harness runs: desktop, phone, server nodes, and the gateway for entries | One turn: build the request from the history it is given, stream the response, route tool calls (core, local, remote), enforce the message, ask, and finish rules (M5), interrupts (P7), cues (P8). No I/O, no async runtime, no operating system (E1); kept small because the gateway runs one loop per active entry session |
+| Shared file system | `nl-fs` (new) | Client on every harness node; store in the gateway | Paths and their rules (`/memory/`, the read-only `/compacts/`), versioned writes (a write names the version it read), the node's cache, and the gateway's store. *Proposal:* the store is in PostgreSQL, since memory files and compacts are small text and one database backup then covers them; Stage 4 settles it |
+| Harness | `nl-harness` (new) | Desktop, phone, server nodes, the gateway for entries; never a microcontroller | Sessions: the JSONL tree, checkpoints, rewinding, branches (M2, M3), shared and device sessions, idle archiving, dispatched tasks; the context: snapshot, notices, compaction of every kind (section 4), forks (M4), the output threshold and output files (M7); memory; the tool system (catalog, `tool_search`, `use_tool`, toolsets, MCP) |
+| Gateway | `nl-gateway` (exists) | The server | The service core: the model protocol to every upstream, the vault, limits, last requests; accounts and sign-in (0002); the shared file system's store; notices; remote call routing; shared sessions' JSONL; the harness for entries (section 3); the host CLI |
+| Shells | `apps/desktop`, `nl-node`, `firmware/esp32` | Their platform | Desktop and server node: link, loop, file system client, harness. Firmware: link, audio, cues, its affordances; nothing else |
+
+`nl-assets` (pack validation) and `nl-transport` (direct routes, Stage 8) are unchanged. The phone (Stage 7) is a harness node like the desktop.
+
+Dependencies point one way: `nl-harness` uses `nl-core`, `nl-fs`, and `nl-link`; `nl-core` uses only `nl-proto` types; `nl-link` uses `nl-proto`. Nothing below the harness knows about sessions, and nothing in the link knows about the loop, so the firmware links the link alone.
+
+## 3. Requests and entries
+
+**The NL model protocol.** A node sends the gateway a request in NL's own form: the messages, the tool definitions, and the binding it wants (a name the operator configured, never a URL or a provider's model id). The gateway's adapter for that binding turns it into the upstream request and turns the upstream stream back into NL events: thinking deltas, working text deltas, tool call starts and argument deltas, usage, and the stop reason. Two rules keep the prefix cache working (M2): the translation is deterministic, so the same NL request always produces the same upstream bytes, and an adapter appends, never reorders. The gateway records each session's last request from this form (S5). The provider-cache spike measures it through the gateway.
+
+**Where an entry's turns run.** *Proposal:* in the gateway, which embeds `nl-harness` and `nl-core` and runs one loop per active entry session. A microcontroller's session is then a session like any other whose record the gateway keeps, as it keeps a shared session's (S2), and the device is complete on its own with only a gateway account (S7). Its "this device" tools are its affordances, offered through `nl-link` and called as remote tools. The other choice is to require a server node (`nl-node`) to host entry sessions; it keeps the gateway smaller but adds a deployable part that every device owner must run. The gateway's share of the small-server budget is measured with entry sessions running.
+
+**What the entry does.** Wake word, capture and playback, speech streamed up and synthesized speech or text streamed down, cues rendered on what it has, its affordances executed within its own safe ranges (T7), signed updates (T8, P5). Recognition and synthesis go through the gateway like model requests. The entry keeps no transcript, no tool outputs, and no files.
+
+## 4. The context tools
+
+The user's design of 2026-12-05. Both tools are core tools (M6), so every session of the main agent has them on every node and provider.
+
+### 4.1 `milestone`
+
+The model calls it when it has finished a part of the work. The harness summarizes the stretch from the previous milestone (or the start of the session) to this call, and appends the summary to the context as the tool's result.
+
+- The summary is made by a fork that sends the whole current prompt from the start plus one instruction naming the stretch (M4), so it hits the provider's prefix cache.
+- Nothing is removed: the stretch stays in the context with its summary after it, and the prefix stays unchanged. The stretch is dropped later, when the context is next rebuilt (4.4), and its summary then stands in for it.
+- Arguments, both optional and not allowed together:
+  - `instruction`: how to summarize, passed to the fork.
+  - `summary`: the summary itself. The harness uses the model's text as it is and runs no fork.
+- The loop goes on after the call, as after any tool.
+
+### 4.2 `compact`
+
+The model calls it when it judges that the context above is no longer needed. The harness summarizes the whole context and starts a new prefix from the summary (S5).
+
+- The summary is made the same way, by a fork over the whole current prompt, unless the model supplies it.
+- Arguments, all optional; `instruction` and `summary` are not allowed together:
+  - `instruction`: how to summarize.
+  - `summary`: the summary itself, used as it is, with no fork.
+  - `continue`: whether the loop goes on after compacting. Default `true`: the next request is sent on the new prefix, as when part of a task is done and the rest follows. With `false`, as when compacting at the end of a task, the turn stops after compacting, and because a turn ends only through `finish` (M5), the same response must call `finish` after `compact`. A `compact` with `continue: false` and no `finish`, or with `continue: true` and a `finish`, is refused with an error the model sees.
+
+### 4.3 Four kinds of summary, four framings
+
+Each way of summarizing tells the model something different about what came before, so the summary enters the new context under its own framing, and the fork that writes it gets its own instruction:
+
+| Kind | Made when | What the framing tells the model |
+|---|---|---|
+| Milestone | The model called `milestone` | A part of the work was finished and marked by the model; this is what it achieved |
+| Compact | The model called `compact` (or the user chose Summarize now, *proposal*) | The model judged the earlier context no longer needed |
+| Autocompact | The context reached the compaction threshold | The context was only full; the work may be in the middle, so what was in progress is kept exactly |
+| Archive | The session was idle for its archiving time after its last turn and was archived (4.11 of the UI note); also, *proposal*, when the user ended it or the gateway compacted for a node that went away, with the reason named | The conversation ended some time ago; this is the record to carry on from |
+
+The framings and instructions are English text in the harness (M1), each with a replay test (E3).
+
+### 4.4 When marked stretches are dropped
+
+*Proposal.* Dropping anything starts a new prefix, which the provider has not cached, so the harness drops marked stretches only when it rebuilds the context anyway:
+
+- At the compaction threshold, the harness first rebuilds the context with every marked stretch replaced by its milestone summary and the unmarked rest kept as it is, which needs no model call. Only if that still leaves the context above the threshold does it autocompact the rest.
+- At `compact` and at archiving, the fork sees the milestone summaries in the context and uses them; the new prefix holds the compact or archive summary alone.
+
+The JSONL keeps every line as before (S2): a rebuild appends a line that says which stretches its prefix replaced, and rewinding to a checkpoint before it still restores the prompt sent there (M2).
+
+### 4.5 Where they show
+
+- Full view: a milestone is a thin divider at the end of its stretch, "Milestone · View summary"; a compact is the existing divider, with its kind ("Summarized by Dafeiyu", "Summarized: context full"). Chat view hides both, as it hides compacts now.
+- The summary is recorded in the JSONL as a history line (M3), so replays and rewinds see it.
+
+## 5. The tools, all together
+
+Every session of the main agent has the same core tools on every node and provider (M6). Working names; the Stage 3 design note fixes names and schemas.
+
+| Tool | What it does | Decided |
+|---|---|---|
+| `message` | The only way to speak to the user; streams into a bubble (M5) | User, 2026-11-18 |
+| `ask` | Asks the user a question with options and waits; the user may answer in their own words or skip (UI 4.13) | User, 2026-11-19 |
+| `finish` | The only way to end a turn; a silent turn must say so in an argument (M5) | User, 2026-11-18 |
+| `read`, `write`, `edit` | Read, create, and edit files: this node's, the shared file system's under `/memory/`, and the read-only `/compacts/`, and the session's output files | User, 2026-11-18 |
+| `glob`, `grep` | Find files by path pattern; search file contents | User, 2026-11-18 |
+| `web_search`, `web_fetch` | Search and fetch the web through the gateway (E5) | User, 2026-11-18 |
+| `tool_search` | Finds tools in the catalog: keywords, or `select:<id>` for one definition | User, 2026-11-18 |
+| `use_tool` | Calls a tool from the catalog whose definition the session has seen | User, 2026-11-18 |
+| `milestone` | Marks a finished part of the work and summarizes it (4.1) | User, 2026-12-05 |
+| `compact` | Summarizes the whole context and starts a new prefix (4.2) | User, 2026-12-05 |
+
+Open: whether dispatching tasks to other sessions (UI 4.12) is a core tool or a toolset (UI open question 11).
+
+Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolsets (for example shell, device, audio); other nodes' toolsets while they are online, an entry's affordances among them; installed NL toolsets; MCP servers. The tool finder, a preset agent, has catalog tools of its own (list categories, toolsets, and tools; search; read definitions) and returns recommendations through `finish`. Forks and tasks, which cannot call `message`, return their result through `finish` (*proposal*, [tool-system](../../.agents/memory/tool-system.md)). Memory needs no tools of its own: memory is files.
+
+## 6. What changes in the plan
+
+- Stage 2: the model proxy is the gateway's service core with its adapters (DeepSeek and a fake), speaking the NL model protocol to nodes.
+- Stage 3: `nl-proto` gains the model protocol; `nl-link`, `nl-core`, and `nl-harness` are built, with `milestone` and `compact` among the core tools; the command-line and desktop shells use them.
+- Stage 4: `nl-fs` and the gateway's store.
+- V2: the device is an entry built on `nl-link`; the gateway runs its sessions.
+
+## 7. For approval
+
+1. The module cut of section 2, and `nl-link` as the only part that must fit a microcontroller.
+2. An entry's turns run in the gateway (section 3), rather than on a server node every owner must run.
+3. When marked stretches are dropped (4.4).
+4. The names `milestone` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).
