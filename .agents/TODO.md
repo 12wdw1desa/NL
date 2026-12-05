@@ -28,6 +28,7 @@ Outstanding work. Stages, exit criteria, spikes, and budgets are in [plan/roadma
 - [ ] Device faces: the cue set on a small screen and on LEDs, shown in `web/stage`.
 
 - [ ] Review [docs/design/0003-modules-entries-and-context-tools.md](../docs/design/0003-modules-entries-and-context-tools.md) with the user: the module cut, an entry's turns running in the gateway, when marked stretches are dropped, and the names of the context tools (its section 7).
+- [ ] The desktop prototype's Auto archiving (apps/desktop/src/conversation/idleLimit.ts) still archives every idle session 5 minutes before its cache expires; follow 0003 section 4.6 (archive early only when the unmarked tail is above the archiving threshold) once the user approves the threshold.
 
 ## Spikes
 

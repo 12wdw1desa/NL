@@ -87,7 +87,7 @@ The framings and instructions are English text in the harness (M1), each with a 
 **When the harness rebuilds.** Only between steps, before the next request, and only when there is a marked stretch to drop:
 
 - **The context reaches the compaction threshold.** The harness rebuilds first, which needs no model call. Only if the context is still above the threshold does it autocompact.
-- **The cache is already cold.** When the time since the session's last request exceeds the provider's cache lifetime (measured by the provider-cache spike), the next request misses entirely anyway, so a rebuild then costs nothing extra and makes every later request smaller.
+- **The cache is already cold.** When the time since the session's last request exceeds the provider's cache lifetime (measured by the provider-cache spike), the next request misses entirely anyway, so a rebuild then costs nothing extra and makes every later request smaller. This is what lets a session with a short unmarked tail outlive its cache instead of being archived (4.6).
 - **`compact` and archiving** start a new prefix anyway (4.2, 4.3); the rebuilt layout below carries over into it.
 
 A rebuild must bring the context down to a target well below the threshold, half of it to begin with, so that rebuilds are rare: each one is followed by at least half a threshold of new conversation before the next.
@@ -113,7 +113,18 @@ The numbers are starting points; Stage 3 measures them against the real provider
 - Full view: a mark is a thin divider at the end of its stretch, "Marked · View summary"; a compact is the existing divider, with its kind ("Summarized by Dafeiyu", "Summarized: context full"). Chat view hides both, as it hides compacts now.
 - The summary is recorded in the JSONL as a history line (M3), so replays and rewinds see it.
 
-## 5. The tools, all together
+### 4.6 When Auto archives
+
+*(user, 2026-12-05)* Auto archiving ([UI note](ui.md), 4.11) used to archive every idle session 5 minutes before its prompt cache expired. Archiving exists because carrying on a long conversation without the cache is expensive; a conversation that is not long costs little to read again uncached. So Auto now archives before the cache expires only when the **unmarked tail** is long: the context from the session's last mark (or its last compact, or its start, whichever is latest) to its last message.
+
+- Idle means no running turn, task, approval, or question, so the tail does not grow while the session waits, and the harness decides when the session goes idle.
+- **Tail above the archiving threshold:** archive 5 minutes before the cache expires, as before, while the summarizing fork still hits the cache.
+- **Tail at or below it:** let the cache expire. If the user comes back, the next request pays for one uncached read of the fixed start, the summaries, and the tail, and the cold-cache rebuild (4.4) drops the marked stretches at the same time. If nobody comes back, the session archives after 3 days, as a plain tidy-up; the archive summary is then made without the cache, which is cheap because the tail is short and the marked stretches are already summarized.
+- The rule counts the tail only. The marked stretches before it already have summaries and leave the context at the next rebuild, and the summaries and the index are bounded (4.4).
+- A number of minutes the user chose in Settings is kept as it is; only Auto follows this rule.
+- *Proposal:* the archiving threshold starts at a quarter of the compaction threshold, and Stage 3 sets it from the provider's prices: where an uncached read of the tail costs about as much as the summarizing fork on a cached prompt plus its output.
+
+
 
 Every session of the main agent has the same core tools on every node and provider (M6). Working names; the Stage 3 design note fixes names and schemas.
 
@@ -146,4 +157,5 @@ Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolset
 1. The module cut of section 2, and `nl-link` as the only part that must fit a microcontroller.
 2. An entry's turns run in the gateway (section 3), rather than on a server node every owner must run.
 3. When marked stretches are dropped, and how many summaries stay in full (4.4): only at a rebuild, triggered by the compaction threshold or a cold cache, never at the `mark` call; summaries move to an index of files in batches.
-4. The names `mark` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).
+4. The archiving threshold of 4.6 and its starting value.
+5. The names `mark` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).
