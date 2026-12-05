@@ -8,7 +8,7 @@ metadata:
   last_verified: 2026-12-03
 ---
 
-Use sub2api as the primary gateway reference and New API for a second comparison. Ory Kratos is a supplementary reference for session and recovery mechanics. The inspected revisions and what each informed are in the [gateway design proposal](../../docs/design/0002-gateway-trust-and-admin.md#1-what-to-learn-from-the-references). The proposal is not an approved architecture decision. For the harness, the user named Claude Code, Codex, and pi as useful examples. Prompt design learns from Claude Code's prompts; NL's prompts are English and the system prompt states the reply language.
+Use sub2api as the primary gateway reference and New API for a second comparison. Ory Kratos is a supplementary reference for session and recovery mechanics. The inspected revisions and what each informed are in the [gateway trust design](../../docs/design/0002-gateway-trust-and-admin.md#1-what-to-learn-from-the-references), approved by the user on 2026-12-05. For the harness, the user named Claude Code, Codex, and pi as useful examples. Prompt design learns from Claude Code's prompts; NL's prompts are English and the system prompt states the reply language.
 
 **How to apply:** Keep source checkouts in gitignored `.ref/` for reading. Learn patterns, not application code: NL's gateway and harness implementations are Rust. Check the license before reusing anything beyond a design idea (E8 in [[architecture-invariants]]).
 

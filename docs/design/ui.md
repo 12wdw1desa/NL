@@ -289,11 +289,11 @@ Every action is reachable from the keyboard, with shortcuts for new session, sea
 
 The desktop app shows the same account screens from the same components, and the phone has Flutter versions of them. Proposal: the API that nodes use is served on the user site's port, under its own path.
 
-**Built as shells (2026-12-02):** both sites are in `web/gateway`, one page each (`user.html`, `admin.html`), on a fake gateway behind the interfaces in `src/shared/gateway.ts`. They use the default theme, light or dark as the browser prefers, and keep the page shown in the URL's hash. Sign-in is an email and a password until the trust design decides (question 1). The desktop's devices and usage screens still have their own copies; they move into `web/ui` when Stage 2 wires both ends to the same gateway calls.
+**Built as shells (2026-12-02):** both sites are in `web/gateway`, one page each (`user.html`, `admin.html`), on a fake gateway behind the interfaces in `src/shared/gateway.ts`. They use the default theme, light or dark as the browser prefers, and keep the page shown in the URL's hash. Sign-in is an email and a password for people, and for operators by default ([0002](0002-gateway-trust-and-admin.md)). The setup wizard predates the host CLI and gives way to the not-initialized page. The desktop's devices and usage screens still have their own copies; they move into `web/ui` when Stage 2 wires both ends to the same gateway calls.
 
 **Admin site**, for the operator:
 
-- **First-run setup** of a new gateway: create the operator account, add the DeepSeek key, and choose the sign-up policy (open, invite only, or closed).
+- **Not initialized:** a new gateway is set up on the server with `nl-gateway init` (the operator account, the DeepSeek key, the sign-up policy); until then both sites show only a page that says so and names the command ([0002](0002-gateway-trust-and-admin.md), user, 2026-12-05).
 - **Overview:** version, health of PostgreSQL and Redis, number of accounts, usage.
 - **Provider keys** (T3): add, rotate, delete. A saved key is never shown again.
 - **Accounts:** invite, disable, delete.
@@ -408,7 +408,7 @@ Notices, forks, checkpoints, and working text have no name in the interface; it 
 
 ## 15. Open questions
 
-1. How sign-in and enrollment work, and whether pairing uses a code (trust design, before Stage 2).
+1. Settled on 2026-12-05: sign-in, enrollment by a code approved in the browser, and the host CLI, in [0002](0002-gateway-trust-and-admin.md).
 2. Settled on 2026-11-18: the harness tool system, described in [tool-system](../../.agents/memory/tool-system.md) (rule M6). The Stage 3 and Stage 5 design notes settle what it still marks as proposals.
 3. Whether DeepSeek streams tool-call arguments. If it does not, a message appears whole when its call completes, and the working indicator covers the wait (provider-cache spike, before Stage 3).
 4. Who writes conversation titles, and when (Stage 3).

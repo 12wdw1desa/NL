@@ -83,7 +83,7 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 **Goal:** A person creates an account on a gateway, signs in from the desktop app, sees their nodes, and stores a model key that can be used but never read back.
 
 **Build:**
-- The sign-in and enrollment design, approved before any of it is coded (reserved decision 1; the spike "trust design").
+- The sign-in and enrollment design, approved before any of it is coded (reserved decision 1; the spike "trust design"): [0002](../../docs/design/0002-gateway-trust-and-admin.md), approved 2026-12-05. It adds the host CLI, which initializes a gateway before its sites answer, and defers account recovery and open sign-up until mail exists.
 - Accounts and sign-in for people; enrollment of nodes (desktop, phone, server, and devices by pairing code); the node registry with presence (T2). Accounts are sealed from the first table (S6).
 - The vault and the model proxy (T3), borrowing from mature API gateways such as sub2api where their design fits ([reference-designs](../memory/reference-designs.md)). Keys are encrypted at rest. The proxy adds the key and enforces limits (E7); provider-specific logic stays in the node's adapters (E5).
 - The gateway's API specified in the repository, with tests (P1). PostgreSQL and Redis (E4), with a compose file for development and disposable service containers in CI.
