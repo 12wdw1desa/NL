@@ -76,12 +76,37 @@ The framings and instructions are English text in the harness (M1), each with a 
 
 ### 4.4 When marked stretches are dropped
 
-*Proposal.* Dropping anything starts a new prefix, which the provider has not cached, so the harness drops marked stretches only when it rebuilds the context anyway:
+*Proposal, 2026-12-05.* The user asked for marked stretches to leave the context while their summaries stay, for only the latest few summaries to stay in full so that a long session does not fill up with them, and for as little cache breakage as possible.
 
-- At the compaction threshold, the harness first rebuilds the context with every marked stretch replaced by its mark summary and the unmarked rest kept as it is, which needs no model call. Only if that still leaves the context above the threshold does it autocompact the rest.
-- At `compact` and at archiving, the fork sees the mark summaries in the context and uses them; the new prefix holds the compact or archive summary alone.
+**What a rebuild costs.** The provider caches prompts by prefix, so a change at one position makes everything after it a cache miss. Dropping a stretch therefore costs one uncached read of everything after the first change, and nothing before it. Three rules follow:
 
-The JSONL keeps every line as before (S2): a rebuild appends a line that says which stretches its prefix replaced, and rewinding to a checkpoint before it still restores the prompt sent there (M2).
+1. **Never drop at the `mark` call.** The call appends its summary and changes nothing; the fork that writes the summary hits the cache.
+2. **Drop in batches.** One rebuild removes every marked stretch at once and pays for one miss, instead of a miss per stretch.
+3. **Change as late in the prompt as possible.** The parts that change least come first, so a rebuild leaves the start of the prompt cached.
+
+**When the harness rebuilds.** Only between steps, before the next request, and only when there is a marked stretch to drop:
+
+- **The context reaches the compaction threshold.** The harness rebuilds first, which needs no model call. Only if the context is still above the threshold does it autocompact.
+- **The cache is already cold.** When the time since the session's last request exceeds the provider's cache lifetime (measured by the provider-cache spike), the next request misses entirely anyway, so a rebuild then costs nothing extra and makes every later request smaller.
+- **`compact` and archiving** start a new prefix anyway (4.2, 4.3); the rebuilt layout below carries over into it.
+
+A rebuild must bring the context down to a target well below the threshold, half of it to begin with, so that rebuilds are rare: each one is followed by at least half a threshold of new conversation before the next.
+
+**The layout after a rebuild**, in order, from least to most often changed:
+
+| Part | Content | Changes when |
+|---|---|---|
+| Fixed start | System prompt, tools, memory snapshot (M2) | Never within the session; also shared with other sessions |
+| Index of older marks | One line per mark: its title and the path of its summary file | Older summaries are moved into it |
+| Recent summaries | The latest marks' summaries in full | A rebuild adds the new ones |
+| The rest | Everything after the last marked stretch, as it was | Every step appends to it |
+
+- **Every mark summary is also saved as a file** in the session's folder, beside its tool output files (M7), and its first line is its title. An older mark leaves the context as one index line, and the model reads the whole summary with `read` when it needs it. Nothing is lost, and the context stays bounded.
+- **Recent summaries are kept in batches.** To begin with, at least 4 and at most 8 stay in full. A rebuild that would leave more than 8 moves the oldest 4 into the index together. The other rebuilds leave the summaries block as it was and change the prompt only after it, so the miss covers only the rest. The number is also bounded by size: when the summaries would take more than a tenth of the threshold, the oldest move to the index early.
+- **The index is bounded too.** Past a tenth of the threshold, its oldest lines collapse into one line naming how many earlier marks there are and the folder that holds them.
+- **Determinism.** A rebuild appends a line to the JSONL naming the stretches it dropped and the summaries it moved, and the prompt is built from that line alone, so every device that runs a shared session's turn sends the same bytes. Rewinding to a checkpoint before the rebuild still restores the prompt sent there (M2), and every line stays in the JSONL (S2).
+
+The numbers are starting points; Stage 3 measures them against the real provider and replaces them (E7).
 
 ### 4.5 Where they show
 
@@ -120,5 +145,5 @@ Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolset
 
 1. The module cut of section 2, and `nl-link` as the only part that must fit a microcontroller.
 2. An entry's turns run in the gateway (section 3), rather than on a server node every owner must run.
-3. When marked stretches are dropped (4.4).
+3. When marked stretches are dropped, and how many summaries stay in full (4.4): only at a rebuild, triggered by the compaction threshold or a cold cache, never at the `mark` call; summaries move to an index of files in batches.
 4. The names `mark` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).
