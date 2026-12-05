@@ -97,13 +97,13 @@ A rebuild must bring the context down to a target well below the threshold, half
 | Part | Content | Changes when |
 |---|---|---|
 | Fixed start | System prompt, tools, memory snapshot (M2) | Never within the session; also shared with other sessions |
-| Index of older marks | One line per mark: its title and the path of its summary file | Older summaries are moved into it |
+| Index of older marks | One line per mark: its title and the path of its summary in `/compacts/` | Older summaries are moved into it |
 | Recent summaries | The latest marks' summaries in full | A rebuild adds the new ones |
 | The rest | Everything after the last marked stretch, as it was | Every step appends to it |
 
-- **Every mark summary is also saved as a file** in the session's folder, beside its tool output files (M7), and its first line is its title. An older mark leaves the context as one index line, and the model reads the whole summary with `read` when it needs it. Nothing is lost, and the context stays bounded.
+- **Every summary goes to the gateway's archive.** *(user, 2026-12-05)* Every summary of every kind (mark, compact, autocompact, archive) is stored in the account's read-only `/compacts/` folder at the gateway (S3, S5), which already collects them so that all of them can be traced in one place; its first line is its title, and it names its session and the stretch it covers. An older mark leaves the context as one index line pointing there, and the model reads the whole summary with `read` or finds it with `grep` when it needs it. Nothing is lost, and the context stays bounded.
 - **Recent summaries are kept in batches.** To begin with, at least 4 and at most 8 stay in full. A rebuild that would leave more than 8 moves the oldest 4 into the index together. The other rebuilds leave the summaries block as it was and change the prompt only after it, so the miss covers only the rest. The number is also bounded by size: when the summaries would take more than a tenth of the threshold, the oldest move to the index early.
-- **The index is bounded too.** Past a tenth of the threshold, its oldest lines collapse into one line naming how many earlier marks there are and the folder that holds them.
+- **The index is bounded too.** Past a tenth of the threshold, its oldest lines collapse into one line naming how many earlier marks there are and where in `/compacts/` they are.
 - **Determinism.** A rebuild appends a line to the JSONL naming the stretches it dropped and the summaries it moved, and the prompt is built from that line alone, so every device that runs a shared session's turn sends the same bytes. Rewinding to a checkpoint before the rebuild still restores the prompt sent there (M2), and every line stays in the JSONL (S2).
 
 The numbers are starting points; Stage 3 measures them against the real provider and replaces them (E7).
@@ -123,6 +123,7 @@ The numbers are starting points; Stage 3 measures them against the real provider
 - The rule counts the tail only. The marked stretches before it already have summaries and leave the context at the next rebuild, and the summaries and the index are bounded (4.4).
 - A number of minutes the user chose in Settings is kept as it is; only Auto follows this rule.
 - *Proposal:* the archiving threshold starts at a quarter of the compaction threshold, and Stage 3 sets it from the provider's prices: where an uncached read of the tail costs about as much as the summarizing fork on a cached prompt plus its output.
+- **Claude Code's idle compaction, for comparison** (its settings reference, `idleCompaction`, read 2026-12-05): it compacts a conversation idle for about an hour since its last request, just before Anthropic's one-hour prompt cache expires, only on that one-hour cache (never on the five-minute one), and only when the whole context has reached `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`, 200,000 tokens by default and never below 100,000. It counts the whole context because it has no marks; NL counts the unmarked tail, since marked stretches are already summarized.
 
 
 
