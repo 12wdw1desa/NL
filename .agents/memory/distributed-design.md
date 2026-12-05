@@ -30,7 +30,7 @@ Execution is distributed and memory is central. Every node runs the harness and 
 - **Looking back.** The compacts folder is the archive of past conversations. The harness can search it and read from it.
 - **Remote capabilities.** A node that is short of something calls a remote node, in one of two sizes: a tool call, answered at once, or a task, which the remote node runs as a sub-agent in a session of its own and answers with a result. Calls go through the gateway first; direct routes between nodes are an optimization added last.
 
-Three kinds of fork reuse a session's whole prompt and add one instruction, so that they hit the provider's prefix cache: the memory judgment, the organizing fork, and the compact. The gateway's fallback compact works the same way on the request it kept. *(user, 2026-12-05)* The model can summarize too, with `milestone` (a finished part of the work, appended without removing anything) and `compact` (the context above is no longer needed); each kind of summary gets its own framing ([docs/design/0003](../../docs/design/0003-modules-entries-and-context-tools.md), section 4).
+Three kinds of fork reuse a session's whole prompt and add one instruction, so that they hit the provider's prefix cache: the memory judgment, the organizing fork, and the compact. The gateway's fallback compact works the same way on the request it kept. *(user, 2026-12-05)* The model can summarize too, with `mark` (marks a finished part of the work and appends its summary without removing anything) and `compact` (the context above is no longer needed); each kind of summary gets its own framing ([docs/design/0003](../../docs/design/0003-modules-entries-and-context-tools.md), section 4).
 
 ## Microcontrollers are entries
 

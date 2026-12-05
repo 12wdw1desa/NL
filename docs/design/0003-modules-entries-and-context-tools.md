@@ -8,7 +8,7 @@
 - **A microcontroller is an entry, not a node that runs the harness.** It has no room for sessions or files and very little processing power. It signs in, carries the user's voice or text up and the character's messages and cues down, and offers what it has (speaker, screen, LEDs, sensors, actuators) as remote tools. Its sessions' records live at the gateway, and its turns run elsewhere. Everything on it must be sized for very weak hardware.
 - **The agent loop and the distributed part are kept very light.** The harness, everything else (sessions, compaction, memory, the tool system), is a separate module above them.
 - **The shared file system is a module of its own.**
-- **Two context tools**, `milestone` and `compact`, described in section 4.
+- **Two context tools**, `mark` and `compact`, described in section 4.
 
 ## 2. Modules
 
@@ -38,9 +38,11 @@ Dependencies point one way: `nl-harness` uses `nl-core`, `nl-fs`, and `nl-link`;
 
 The user's design of 2026-12-05. Both tools are core tools (M6), so every session of the main agent has them on every node and provider.
 
-### 4.1 `milestone`
+### 4.1 `mark`
 
-The model calls it when it has finished a part of the work. The harness summarizes the stretch from the previous milestone (or the start of the session) to this call, and appends the summary to the context as the tool's result.
+The context mark tool *(user, 2026-12-05)*.
+
+The model calls it when it has finished a part of the work. The harness summarizes the stretch from the previous mark (or the start of the session) to this call, and appends the summary to the context as the tool's result.
 
 - The summary is made by a fork that sends the whole current prompt from the start plus one instruction naming the stretch (M4), so it hits the provider's prefix cache.
 - Nothing is removed: the stretch stays in the context with its summary after it, and the prefix stays unchanged. The stretch is dropped later, when the context is next rebuilt (4.4), and its summary then stands in for it.
@@ -65,7 +67,7 @@ Each way of summarizing tells the model something different about what came befo
 
 | Kind | Made when | What the framing tells the model |
 |---|---|---|
-| Milestone | The model called `milestone` | A part of the work was finished and marked by the model; this is what it achieved |
+| Mark | The model called `mark` | A part of the work was finished and marked by the model; this is what it achieved |
 | Compact | The model called `compact` (or the user chose Summarize now, *proposal*) | The model judged the earlier context no longer needed |
 | Autocompact | The context reached the compaction threshold | The context was only full; the work may be in the middle, so what was in progress is kept exactly |
 | Archive | The session was idle for its archiving time after its last turn and was archived (4.11 of the UI note); also, *proposal*, when the user ended it or the gateway compacted for a node that went away, with the reason named | The conversation ended some time ago; this is the record to carry on from |
@@ -76,14 +78,14 @@ The framings and instructions are English text in the harness (M1), each with a 
 
 *Proposal.* Dropping anything starts a new prefix, which the provider has not cached, so the harness drops marked stretches only when it rebuilds the context anyway:
 
-- At the compaction threshold, the harness first rebuilds the context with every marked stretch replaced by its milestone summary and the unmarked rest kept as it is, which needs no model call. Only if that still leaves the context above the threshold does it autocompact the rest.
-- At `compact` and at archiving, the fork sees the milestone summaries in the context and uses them; the new prefix holds the compact or archive summary alone.
+- At the compaction threshold, the harness first rebuilds the context with every marked stretch replaced by its mark summary and the unmarked rest kept as it is, which needs no model call. Only if that still leaves the context above the threshold does it autocompact the rest.
+- At `compact` and at archiving, the fork sees the mark summaries in the context and uses them; the new prefix holds the compact or archive summary alone.
 
 The JSONL keeps every line as before (S2): a rebuild appends a line that says which stretches its prefix replaced, and rewinding to a checkpoint before it still restores the prompt sent there (M2).
 
 ### 4.5 Where they show
 
-- Full view: a milestone is a thin divider at the end of its stretch, "Milestone · View summary"; a compact is the existing divider, with its kind ("Summarized by Dafeiyu", "Summarized: context full"). Chat view hides both, as it hides compacts now.
+- Full view: a mark is a thin divider at the end of its stretch, "Marked · View summary"; a compact is the existing divider, with its kind ("Summarized by Dafeiyu", "Summarized: context full"). Chat view hides both, as it hides compacts now.
 - The summary is recorded in the JSONL as a history line (M3), so replays and rewinds see it.
 
 ## 5. The tools, all together
@@ -100,7 +102,7 @@ Every session of the main agent has the same core tools on every node and provid
 | `web_search`, `web_fetch` | Search and fetch the web through the gateway (E5) | User, 2026-11-18 |
 | `tool_search` | Finds tools in the catalog: keywords, or `select:<id>` for one definition | User, 2026-11-18 |
 | `use_tool` | Calls a tool from the catalog whose definition the session has seen | User, 2026-11-18 |
-| `milestone` | Marks a finished part of the work and summarizes it (4.1) | User, 2026-12-05 |
+| `mark` | Marks a finished part of the work and summarizes it (4.1) | User, 2026-12-05 |
 | `compact` | Summarizes the whole context and starts a new prefix (4.2) | User, 2026-12-05 |
 
 Open: whether dispatching tasks to other sessions (UI 4.12) is a core tool or a toolset (UI open question 11).
@@ -110,7 +112,7 @@ Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolset
 ## 6. What changes in the plan
 
 - Stage 2: the model proxy is the gateway's service core with its adapters (DeepSeek and a fake), speaking the NL model protocol to nodes.
-- Stage 3: `nl-proto` gains the model protocol; `nl-link`, `nl-core`, and `nl-harness` are built, with `milestone` and `compact` among the core tools; the command-line and desktop shells use them.
+- Stage 3: `nl-proto` gains the model protocol; `nl-link`, `nl-core`, and `nl-harness` are built, with `mark` and `compact` among the core tools; the command-line and desktop shells use them.
 - Stage 4: `nl-fs` and the gateway's store.
 - V2: the device is an entry built on `nl-link`; the gateway runs its sessions.
 
@@ -119,4 +121,4 @@ Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolset
 1. The module cut of section 2, and `nl-link` as the only part that must fit a microcontroller.
 2. An entry's turns run in the gateway (section 3), rather than on a server node every owner must run.
 3. When marked stretches are dropped (4.4).
-4. The names `milestone` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).
+4. The names `mark` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).

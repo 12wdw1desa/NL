@@ -82,7 +82,7 @@ Each device remembers the choice. Defaults *(user, 2026-11-18)*: full view in th
 | Memory written | Thin marker "Remembered: …" with View and Undo | Gray tip, on by default (a setting) |
 | Notice received | Thin marker: "Memory from Phone: …", "Digest from another session" | Hidden |
 | Compact | Divider "Earlier part summarized · View summary", naming its kind: by the character, or because the context was full ([0003](0003-modules-entries-and-context-tools.md), 4.3) | Hidden |
-| Milestone | Thin divider at the end of a finished part of the work, "Milestone · View summary" (0003, 4.1) | Hidden |
+| Mark | Thin divider at the end of a finished part of the work, "Marked · View summary" (0003, 4.1) | Hidden |
 | Versions | Thin row "‹ 2 / 2 ›" where the conversation went two ways from one checkpoint; it switches between them (4.16) | Same |
 | Rewound | Marker at the end, "Rewound here", with Restore (4.16) | Same |
 | Error | Row with the reason and Retry | Gray tip with Retry |
