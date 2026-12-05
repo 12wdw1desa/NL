@@ -61,7 +61,7 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 - A UI design note ([docs/design/ui.md](../../docs/design/ui.md)), approved by the user: who uses what, and the flows and screens of every end.
   - Desktop main window: sign-in and first run, chat, the character view, the list of conversations (local sessions and compacts to carry on from), memory, character packs, tools, nodes, usage and limits, settings.
   - Desktop pet: its cue states, menu, and interactions (dragging, click-through, tray, autostart).
-  - Phone: sign-in, chat, call screen, notifications, device setup, settings.
+  - Phone: sign-in, chat, call screen, notifications, device setup, settings. Deferred to Stage 7 (user, 2026-12-05): the design stays in the UI note, and the screens are built when the phone stage starts.
   - Gateway sites: a user site (sign-in, account, devices, usage) and an admin site (keys, accounts, limits) on two ports, sharing design and components with the desktop windows.
   - Device faces: how the cue set looks on a small screen and on LEDs.
 - One design language from a single token source (color, type, spacing, motion) that the web UIs and the Flutter app both build from ([client-stack-decision](../memory/client-stack-decision.md)).
@@ -73,7 +73,7 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 
 **Exit:**
 - [x] The user has approved the UI design note ([docs/design/ui.md](../../docs/design/ui.md), 2026-11-18).
-- [ ] Every screen in the note exists as a shell on fake data, in both languages.
+- [ ] Every screen in the note exists as a shell on fake data, in both languages, except the phone's, which Stage 7 builds (user, 2026-12-05).
 - [x] The design tokens come from one source, and both UI code bases build from it (design/tokens.json, generated during the build by web/tokens, 2026-11-18).
 - [ ] UI tests run headless in CI; the pet window's transparency, dragging, and click-through are checked by hand on Windows, macOS, and Linux, and recorded.
 - [ ] The needs list is written.
@@ -198,7 +198,7 @@ This stage depends only on Stage 3. It can run beside Stages 4 and 5.
 **Goal:** The character is in the user's pocket: sign in and chat on Android and iOS with the same memory, and receive a nudge when the character has something to say.
 
 **Build:**
-- The harness core inside the Flutter app (P2). The phone screens from Stage 1 wired: sign-in and enrollment, chat, the avatar through `web/stage`, memory, settings.
+- The phone screens built as shells from the UI design note, then wired, starting with one `[pattern]` screen with widget and golden tests (moved here from Stage 1, user, 2026-12-05). The harness core inside the Flutter app (P2). Wired screens: sign-in and enrollment, chat, the avatar through `web/stage`, memory, settings.
 - The gateway's push role. A push is a wake-up and its payload carries no conversation text, because it passes through Apple's or Google's servers. Push providers are pluggable, and the operator chooses which a deployment uses (E6).
 - Living with a platform that kills background work: long work is handed to a remote node as a task (S8), and a session cut off by the system is compacted by the gateway (S5).
 
@@ -345,6 +345,10 @@ Settled by the user on 2026-11-19:
 
 - **Avatars:** two pet modes, light and Live2D, with avatars that users add through the `nl-avatar` agent skill ([avatar-packs](../memory/avatar-packs.md)).
 - **Checkpoints:** every step of the loop is a checkpoint that a session can rewind to, and the session JSONL is only ever appended to (S2, M2; [distributed-design](../memory/distributed-design.md)).
+
+Settled by the user on 2026-12-05:
+
+- **Desktop first:** the phone is deferred. NL runs complete on the desktop, the cloud-distributed part included, before any phone work; the phone's screens move from Stage 1 to Stage 7. The stage order is unchanged: the desktop path is Stages 2 to 6, with the gateway and other nodes on servers.
 
 Still open:
 
