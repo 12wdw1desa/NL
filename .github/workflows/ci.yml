@@ -354,4 +354,6 @@ jobs:
       - name: Check job results
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: bash tooling/check-ci-results.sh $RESULTS
+        run: |
+          read -ra results <<< "$RESULTS"
+          bash tooling/check-ci-results.sh "${results[@]}"
