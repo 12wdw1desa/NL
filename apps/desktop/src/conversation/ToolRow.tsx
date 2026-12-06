@@ -21,7 +21,6 @@ import {
   MessageCircle,
   Monitor,
   Scissors,
-  ShieldQuestionMark,
   WifiOff,
   Wrench,
 } from "lucide-react";
@@ -50,7 +49,6 @@ const STATUS_ICONS: Record<ToolStatus, ReactNode> = {
   done: <Check />,
   failed: <CircleExclamationPoint />,
   cancelled: <Ban />,
-  waiting: <ShieldQuestionMark />,
   offline: <WifiOff />,
 };
 

@@ -63,8 +63,6 @@ describe("ConversationScreen", () => {
     expect(screen.queryByText(/trip notes before suggesting/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Used 3 tools/ })).toBeNull();
     expect(screen.getByText(/Saturday looks great/)).toBeTruthy();
-    // Approvals and received tasks stay in chat view.
-    expect(screen.getByRole("button", { name: en.approval.allowOnce })).toBeTruthy();
     expect(screen.getByRole("region", { name: en.received.title })).toBeTruthy();
   });
 
@@ -75,27 +73,14 @@ describe("ConversationScreen", () => {
     expect(screen.getByText("Remote(desktop3).Files.Read(trips/hiking.md)")).toBeTruthy();
   });
 
-  it("answers an approval in place", async () => {
-    const user = userEvent.setup();
-    const source = createFakeSource("en");
-    const answer = vi.spyOn(source, "answer");
-    render(<Session source={source} />);
-    const card = screen.getByRole("region", { name: /wants to buy a bus ticket/ });
-    // No button takes the default focus, so a stray Enter approves nothing.
-    expect(card.contains(document.activeElement)).toBe(false);
-    await user.click(within(card).getByRole("button", { name: en.approval.allowOnce }));
-    expect(answer).toHaveBeenCalledWith("hike", "a1", "allowed");
-    expect(within(card).getByText(en.approval.allowed)).toBeTruthy();
-  });
-
   it("lists dispatched tasks with their sessions and status, and opens a task's session", async () => {
     const user = userEvent.setup();
     const onOpenSession = vi.fn();
     render(<Session id="errands" onOpenSession={onOpenSession} />);
     const card = screen.getByRole("region", { name: en.dispatch.title(8) });
-    expect(
-      within(card).getByText(/2 running · 1 waiting for your answer · 1 waiting for approval · 1 waiting for a device · 3 done/),
-    ).toBeTruthy();
+    expect(within(card).getByText("2 running · 1 waiting for your answer · 1 waiting for a device · 4 done")).toBeTruthy();
+    const bus = within(card).getByRole("button", { name: en.dispatch.open("Weekend hike") }).closest("li")!;
+    expect(within(bus).getByText(en.dispatch.status.done)).toBeTruthy();
     expect(within(card).getAllByText(en.dispatch.kept)).toHaveLength(2);
     expect(within(card).getAllByText(en.dispatch.created)).toHaveLength(4);
     expect(within(card).getByText(en.dispatch.footer)).toBeTruthy();
@@ -206,7 +191,7 @@ describe("QuestionCard", () => {
 
 describe("Header", () => {
   it("shows on the avatar what the session waits for, or that it works or rests", () => {
-    const states: Record<string, string> = { hike: "approval", photos: "question", mia: "device", downloads: "working", errands: "idle" };
+    const states: Record<string, string> = { photos: "question", mia: "device", downloads: "working", hike: "idle", errands: "idle" };
     for (const [id, cue] of Object.entries(states)) {
       const { container, unmount } = render(<Session id={id} />);
       expect(container.querySelector("header [data-cue]")?.getAttribute("data-cue"), id).toBe(cue);

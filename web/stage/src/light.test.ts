@@ -15,7 +15,7 @@ const rendition: LightRendition = {
     hearts: { image: "hearts.gif" },
     dangle: { image: "dangle.webp" },
   },
-  states: { idle: "idle", working: "work", question: "peek" },
+  states: { idle: "idle", working: "work", listening: "peek" },
   idleExtras: [{ animation: "blink", every: [2, 4] }],
   expressions: { happy: "hearts" },
   gestures: { wave: "wave", bounce: "hearts" },
@@ -78,9 +78,9 @@ describe("mountLight", () => {
     view.setState("thinking"); // thinking → working
     await vi.advanceTimersByTimeAsync(0);
     expect(shown()).toEqual(["work", 0]);
-    view.setState("approval"); // approval → question
+    view.setState("question"); // question → idle
     await vi.advanceTimersByTimeAsync(0);
-    expect(shown()[0]).toBe("peek");
+    expect(shown()[0]).toBe("idle");
     view.setState("error"); // error → idle
     await vi.advanceTimersByTimeAsync(0);
     expect(shown()[0]).toBe("idle");
@@ -88,7 +88,7 @@ describe("mountLight", () => {
 
   it("holds the last frame of an animation that does not loop", async () => {
     const view = mount();
-    view.setState("question");
+    view.setState("listening");
     await vi.advanceTimersByTimeAsync(1000);
     expect(shown()).toEqual(["peek", 1]);
   });

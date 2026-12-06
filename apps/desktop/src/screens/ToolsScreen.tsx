@@ -2,9 +2,9 @@
  * Tools (UI design note, section 5, screen 6): toolsets grouped by source:
  * built in, installed NL toolsets, MCP servers (added by command or URL,
  * shown as `MCP(name)`, with their status), and toolsets other devices
- * offer. Each toolset turns on and off, and each tool asks every time, is
- * always allowed, or is never used. This device's toolsets also say whether
- * the account's other devices may use them.
+ * offer. Each toolset and each tool can be turned on or off.
+ * This device's toolsets also say whether the account's other devices may
+ * use them.
  *
  * On scripted data for now (demo.ts); the behavior arrives in Stage 5.
  */
@@ -14,7 +14,7 @@ import { Box, Cable, ChevronDown, ChevronRight, MonitorSmartphone, Plus, Wrench 
 import { useI18n } from "../i18n/I18n";
 import { Button } from "@nl/ui/Button";
 import { Switch } from "@nl/ui/Switch";
-import type { Toolset, ToolsetSource, ToolPermission } from "./demo";
+import type { Toolset, ToolsetSource } from "./demo";
 import { DemoBadge } from "./parts";
 import styles from "./Screen.module.css";
 
@@ -24,8 +24,6 @@ const GROUPS: ReadonlyArray<{ source: ToolsetSource; icon: React.ReactNode }> = 
   { source: "mcp", icon: <Cable aria-hidden /> },
   { source: "remote", icon: <MonitorSmartphone aria-hidden /> },
 ];
-
-const PERMISSIONS: readonly ToolPermission[] = ["ask", "allow", "never"];
 
 export function ToolsScreen({ toolsets: initial }: { toolsets: readonly Toolset[] }) {
   const { t } = useI18n();
@@ -93,23 +91,17 @@ export function ToolsScreen({ toolsets: initial }: { toolsets: readonly Toolset[
                           {toolset.tools.map((tool) => (
                             <div key={tool.name} className={styles.subrow}>
                               <code>{tool.name}</code>
-                              <select
-                                className={styles.select}
-                                aria-label={tool.name}
-                                value={tool.permission}
-                                onChange={(event) =>
+                              <Switch
+                                label={texts.on(tool.name)}
+                                hideLabel
+                                checked={tool.on}
+                                onChange={(on) =>
                                   update(toolset.id, (item) => ({
                                     ...item,
-                                    tools: item.tools.map((each) => (each.name === tool.name ? { ...each, permission: event.target.value as ToolPermission } : each)),
+                                    tools: item.tools.map((each) => (each.name === tool.name ? { ...each, on } : each)),
                                   }))
                                 }
-                              >
-                                {PERMISSIONS.map((permission) => (
-                                  <option key={permission} value={permission}>
-                                    {texts.permissions[permission]}
-                                  </option>
-                                ))}
-                              </select>
+                              />
                             </div>
                           ))}
                           {toolset.shared !== undefined && (

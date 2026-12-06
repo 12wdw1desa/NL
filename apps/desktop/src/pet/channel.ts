@@ -36,11 +36,10 @@ const SET_PREFS = "nl-pet-set-prefs";
 /** Sent by the menu window to the pet: play, as a double click does; open the input. */
 const PLAY = "nl-pet-play";
 const OPEN_INPUT = "nl-pet-open-input";
-/** Sent by the main window to the pet: its activity line and approval card. */
+/** Sent by the main window to the pet: its activity line. */
 const STATUS = "nl-pet-status";
-/** Sent by the pet to the main window: the user's words, an approval's answer. */
+/** Sent by the pet to the main window: the user's words. */
 const PET_SEND = "nl-pet-send";
-const PET_ANSWER = "nl-pet-answer";
 /** What the pet's menu lists, sent by the main window to the menu window, which asks for it when it starts. */
 const MENU_STATE = "nl-menu-state";
 const MENU_READY = "nl-menu-ready";
@@ -90,11 +89,9 @@ export function answerPet(): () => void {
 export interface PetStatus {
   /** What the character is doing, while it works: a short line beside the pet. */
   activity: string | null;
-  /** An approval waiting in the session the pet follows: a small card beside the pet. */
-  approval: { session: string; id: string; action: string; name: string } | null;
 }
 
-let lastStatus: PetStatus = { activity: null, approval: null };
+let lastStatus: PetStatus = { activity: null };
 
 /** Main window: tells the pet what to show besides its cue. */
 export function publishStatus(status: PetStatus) {
@@ -111,34 +108,16 @@ export function followStatus(onStatus: (status: PetStatus) => void, onOpenInput:
   };
 }
 
-/** Pet window: what its input and approval card ask of the main window. */
-export const petRequests = {
-  /** Sends the user's words to this device's most recently active session, or a new one. */
-  send: (text: string) => {
-    if (isTauri()) emitTo(MAIN, PET_SEND, text).catch(() => {});
-  },
-  answer: (session: string, id: string, decision: "allowed" | "denied") => {
-    if (isTauri()) emitTo(MAIN, PET_ANSWER, { session, id, decision }).catch(() => {});
-  },
-  /** Opens the session in the main window, as the approval card's Details asks. */
-  details: (session: string) => toMain(OPEN_SESSION, session),
-};
+/** Pet window: sends the user's words to this device's most recently active session, or a new one. */
+export function sendPetText(text: string) {
+  if (isTauri()) emitTo(MAIN, PET_SEND, text).catch(() => {});
+}
 
-/** Main window: follows the pet's requests. Returns the function that stops following. */
-export function followPetRequests(requests: {
-  send: (text: string) => void;
-  answer: (session: string, id: string, decision: "allowed" | "denied") => void;
-}): () => void {
+/** Main window: receives text from the pet's input. Returns the function that stops receiving. */
+export function followPetText(onSend: (text: string) => void): () => void {
   if (!isTauri()) return () => {};
-  const listeners = [
-    listen<string>(PET_SEND, (event) => requests.send(event.payload)),
-    listen<{ session: string; id: string; decision: "allowed" | "denied" }>(PET_ANSWER, (event) =>
-      requests.answer(event.payload.session, event.payload.id, event.payload.decision),
-    ),
-  ];
-  return () => {
-    for (const listener of listeners) void listener.then((unlisten) => unlisten());
-  };
+  const stop = listen<string>(PET_SEND, (event) => onSend(event.payload));
+  return () => void stop.then((unlisten) => unlisten());
 }
 
 /** Main window: resizes the pet to `scale` times its configured size (pet.rs). */

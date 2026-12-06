@@ -127,8 +127,8 @@ export function newestBelow(record: SessionRecord, id: string | null): string | 
 
 /**
  * The blocks to show: the path to the head, each through `resolve` (which
- * folds in what changed about a block after it was appended, such as an
- * approval's answer), with a versions row before the first block of each
+ * folds in what changed about a block after it was appended, such as a
+ * question's answer), with a versions row before the first block of each
  * way where the path forks, and a rewound marker at the end when lines
  * follow the head.
  */

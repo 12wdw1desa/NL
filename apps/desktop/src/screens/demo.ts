@@ -21,11 +21,9 @@ export interface MemoryEntry {
   urgent?: boolean;
 }
 
-export type ToolPermission = "ask" | "allow" | "never";
-
 export interface Tool {
   name: string;
-  permission: ToolPermission;
+  on: boolean;
 }
 
 export type ToolsetSource = "builtin" | "installed" | "mcp" | "remote";
@@ -121,9 +119,9 @@ function demo(locale: Locale): Demo {
         on: true,
         shared: false,
         tools: [
-          { name: "read_file", permission: "allow" },
-          { name: "write_file", permission: "ask" },
-          { name: "delete_file", permission: "never" },
+          { name: "read_file", on: true },
+          { name: "write_file", on: false },
+          { name: "delete_file", on: false },
         ],
       },
       {
@@ -133,7 +131,7 @@ function demo(locale: Locale): Demo {
         source: "builtin",
         on: true,
         shared: false,
-        tools: [{ name: "run_command", permission: "ask" }],
+        tools: [{ name: "run_command", on: false }],
       },
       {
         id: "calendar",
@@ -143,8 +141,8 @@ function demo(locale: Locale): Demo {
         on: true,
         shared: true,
         tools: [
-          { name: "list_events", permission: "allow" },
-          { name: "add_event", permission: "ask" },
+          { name: "list_events", on: true },
+          { name: "add_event", on: false },
         ],
       },
       {
@@ -155,8 +153,8 @@ function demo(locale: Locale): Demo {
         on: true,
         status: "connected",
         tools: [
-          { name: "search_issues", permission: "allow" },
-          { name: "create_pull_request", permission: "ask" },
+          { name: "search_issues", on: true },
+          { name: "create_pull_request", on: false },
         ],
       },
       {
@@ -166,7 +164,7 @@ function demo(locale: Locale): Demo {
         source: "mcp",
         on: false,
         status: "failed",
-        tools: [{ name: "call_service", permission: "ask" }],
+        tools: [{ name: "call_service", on: false }],
       },
       {
         id: "printer",
@@ -175,7 +173,7 @@ function demo(locale: Locale): Demo {
         source: "remote",
         device: desk,
         on: true,
-        tools: [{ name: "print_document", permission: "ask" }],
+        tools: [{ name: "print_document", on: false }],
       },
       {
         id: "speaker",
@@ -185,8 +183,8 @@ function demo(locale: Locale): Demo {
         device: speaker,
         on: true,
         tools: [
-          { name: "play", permission: "allow" },
-          { name: "set_volume", permission: "allow" },
+          { name: "play", on: true },
+          { name: "set_volume", on: true },
         ],
       },
     ],

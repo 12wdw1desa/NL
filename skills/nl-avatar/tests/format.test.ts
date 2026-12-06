@@ -245,7 +245,8 @@ describe("cues", () => {
       expect(state === "idle" || chain[chain.length - 1] === "idle").toBe(true);
     }
     expect(resolveState({ idle: "a", working: "b" }, "thinking")).toBe("b");
-    expect(resolveState({ idle: "a", question: "q" }, "approval")).toBe("q");
+    expect(resolveState({ idle: "a" }, "question")).toBe("a");
+    expect(resolveState({ idle: "a", question: "q" }, "question")).toBe("q");
     expect(resolveState({ idle: "a", sleeping: "z" }, "offline")).toBe("z");
     expect(resolveState({ idle: "a" }, "error")).toBe("a");
     expect(resolveState({}, "error")).toBeUndefined();

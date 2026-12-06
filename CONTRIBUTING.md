@@ -73,11 +73,11 @@ You do not need to label which parts were AI-assisted. Coding agents working in 
 
 ## Assets and third-party content
 
-Contribute only content you have the right to license under Apache-2.0, and credit its sources. Character models and runtimes with restrictive licenses, Live2D in particular, never enter the repository; they are distributed as separate asset packs, as described in [docs/architecture.md](docs/architecture.md) (in Chinese).
+Contribute only content you have the right to license under Apache-2.0, and credit its sources. Character models and runtimes with restrictive licenses, Live2D in particular, never enter the repository, and NL does not distribute them: users import avatars and install the Live2D runtime themselves, as described in [docs/architecture.md](docs/architecture.md).
 
 ## Documentation and translations
 
-The English documents are the reference versions. `README.md`, `CONTRIBUTING.md`, and `SECURITY.md` each have a Simplified Chinese translation next to them (`*.zh-CN.md`). When you change a document that has a translation, update the translation in the same pull request; if you cannot write the other language, say so in the pull request so a maintainer can follow up. The Code of Conduct translations come from the official Contributor Covenant project. Documents under `docs/` are currently written in Chinese only.
+The English documents are the reference versions. `README.md`, `CONTRIBUTING.md`, and `SECURITY.md` each have a Simplified Chinese translation next to them (`*.zh-CN.md`). When you change a document that has a translation, update the translation in the same pull request; if you cannot write the other language, say so in the pull request so a maintainer can follow up. The Code of Conduct translations come from the official Contributor Covenant project. Documents under `docs/` are written in English and translated only when someone asks; [docs/avatars.md](docs/avatars.md) has a Simplified Chinese translation.
 
 ## License
 

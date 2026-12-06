@@ -5,9 +5,6 @@
  * - the input, a one line field that a click on the pet or the menu's Say
  *   something opens; Enter sends to this device's most recently active
  *   session, or a new one, and Esc or leaving it closes it;
- * - the approval card, while the session the pet follows waits for one:
- *   Allow once, Deny, and Details, which opens the main window (Always allow
- *   is offered only there);
  * - the activity line, a short line saying what the character is doing.
  *
  * They take the pointer for themselves, so that pressing them never drags
@@ -53,36 +50,6 @@ export function PetInput({ onSend, onClose }: { onSend: (text: string) => void; 
       />
       <span className={styles.hint}>{t.pet.inputHint}</span>
     </form>
-  );
-}
-
-export function PetApproval({
-  name,
-  action,
-  onAnswer,
-  onDetails,
-}: {
-  name: string;
-  action: string;
-  onAnswer: (decision: "allowed" | "denied") => void;
-  onDetails: () => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className={styles.panel} role="alertdialog" aria-label={t.pet.wants(name, action)} {...own}>
-      <p className={styles.text}>{t.pet.wants(name, action)}</p>
-      <div className={styles.buttons}>
-        <button type="button" className={styles.primary} onClick={() => onAnswer("allowed")}>
-          {t.approval.allowOnce}
-        </button>
-        <button type="button" className={styles.button} onClick={() => onAnswer("denied")}>
-          {t.approval.deny}
-        </button>
-        <button type="button" className={styles.link} onClick={onDetails}>
-          {t.pet.details}
-        </button>
-      </div>
-    </div>
   );
 }
 

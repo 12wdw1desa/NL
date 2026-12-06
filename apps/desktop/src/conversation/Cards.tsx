@@ -1,20 +1,18 @@
 /**
- * Cards inside the conversation: approval requests (UI design note,
- * section 4.5; T7), questions the character asks (section 4.13), the tasks
- * a session dispatched, and a task it received (section 4.12; S8).
+ * Cards inside the conversation: questions the character asks (UI design
+ * note, section 4.13), the tasks a session dispatched, and a task it
+ * received (section 4.12; S8).
  */
 
 import { useId, useState } from "react";
 import {
   Check,
-  ChevronRight,
   CircleX,
   Clock,
   CornerDownRight,
   Inbox,
   LoaderCircle,
   MessageCircleQuestionMark,
-  ShieldQuestionMark,
   Split,
   WifiOff,
   X,
@@ -23,7 +21,6 @@ import { useI18n } from "../i18n/I18n";
 import { Button } from "@nl/ui/Button";
 import {
   countByStatus,
-  type ApprovalRequest,
   type DispatchStatus,
   type DispatchedTask,
   type QuestionAnswer,
@@ -33,71 +30,9 @@ import {
 import styles from "./Cards.module.css";
 
 /**
- * Asks in place, never as a modal (principle 5). No button takes the
- * default focus, so a stray Enter approves nothing.
- */
-export function ApprovalCard({
-  request,
-  character,
-  onAnswer,
-}: {
-  request: ApprovalRequest;
-  character: string;
-  onAnswer: (decision: "allowed" | "denied") => void;
-}) {
-  const { t } = useI18n();
-  const [showArguments, setShowArguments] = useState(false);
-  const argumentsId = useId();
-  const titleId = useId();
-  return (
-    <section className={styles.card} data-kind="approval" aria-labelledby={titleId}>
-      <header className={styles.header}>
-        <ShieldQuestionMark className={styles.approvalIcon} aria-hidden />
-        <h3 id={titleId} className={styles.title}>
-          {t.approval.title(character, request.action, request.device)}
-        </h3>
-      </header>
-      <p className={styles.why}>{t.approval.why[request.reason]}</p>
-      <button
-        type="button"
-        className={styles.disclosure}
-        aria-expanded={showArguments}
-        aria-controls={argumentsId}
-        onClick={() => setShowArguments(!showArguments)}
-      >
-        <ChevronRight aria-hidden />
-        {showArguments ? t.approval.hideArguments : t.approval.showArguments}
-      </button>
-      {showArguments && (
-        <pre className={styles.code} id={argumentsId}>
-          {request.arguments}
-        </pre>
-      )}
-      {request.decision ? (
-        <p className={styles.decision} data-decision={request.decision}>
-          {request.decision === "allowed" ? <Check aria-hidden /> : <X aria-hidden />}
-          {request.decision === "allowed" ? t.approval.allowed : t.approval.denied}
-        </p>
-      ) : (
-        <div className={styles.actions}>
-          <Button variant="primary" onClick={() => onAnswer("allowed")}>
-            {t.approval.allowOnce}
-          </Button>
-          <Button onClick={() => onAnswer("allowed")}>{t.approval.alwaysAllow}</Button>
-          <Button onClick={() => onAnswer("denied")}>{t.approval.deny}</Button>
-          <Button variant="ghost" onClick={() => onAnswer("denied")}>
-            {t.approval.denyWithReason}
-          </Button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/**
- * A question the character asks (UI design note, section 4.13), in place
- * like an approval: the options to pick from, Something else for the user's
- * own words, Answer, and Skip. A message typed in the composer answers it
+ * A question the character asks in place (UI design note, section 4.13):
+ * the options to pick from, Something else for the user's own words,
+ * Answer, and Skip. A message typed in the composer answers it
  * too. Nothing is picked at first and no button takes the default focus, so
  * a stray Enter answers nothing.
  */
@@ -226,8 +161,6 @@ function StatusIcon({ status }: { status: DispatchStatus }) {
       );
     case "question":
       return <MessageCircleQuestionMark aria-hidden />;
-    case "approval":
-      return <ShieldQuestionMark aria-hidden />;
     case "device":
       return <WifiOff aria-hidden />;
     case "done":
@@ -237,7 +170,7 @@ function StatusIcon({ status }: { status: DispatchStatus }) {
   }
 }
 
-const STATUS_ORDER: readonly DispatchStatus[] = ["running", "question", "approval", "device", "queued", "done", "failed"];
+const STATUS_ORDER: readonly DispatchStatus[] = ["running", "question", "device", "queued", "done", "failed"];
 
 /**
  * The tasks a session handed out (UI design note, section 4.12): each row

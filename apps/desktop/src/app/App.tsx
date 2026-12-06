@@ -33,7 +33,7 @@ import {
   clickThrough,
   followMenu,
   followPet,
-  followPetRequests,
+  followPetText,
   menuActions,
   petSay,
   publishCue,
@@ -187,31 +187,15 @@ function MainWindow() {
   const petCue = conversation ? characterState(conversation) : "idle";
   useEffect(() => publishCue(petCue), [petCue]);
 
-  // Beside the pet: what the character is doing, and an approval waiting in
-  // the session it follows (note, section 6).
-  useEffect(() => {
-    const pending = conversation?.blocks.find((block) => block.kind === "approval" && !block.request.decision);
-    publishStatus({
-      activity: petCue === "working" ? (conversation?.activity?.text ?? null) : null,
-      approval:
-        conversation && pending?.kind === "approval"
-          ? { session: conversation.id, id: pending.request.id, action: pending.request.action, name: conversation.character.name }
-          : null,
-    });
-  }, [conversation, petCue]);
+  // The pet shows an activity line while the session it follows is working (note, section 6).
+  const petActivity = petCue === "working" ? (conversation?.activity?.text ?? null) : null;
+  useEffect(() => publishStatus({ activity: petActivity }), [petActivity]);
 
   // What is said to the pet goes to this device's most recently active
   // session, or a new device session, which this window then shows too, so
   // that the pet and the window follow the same session (note, section 6).
-  const petRequests = useRef({ send: (_: string) => {}, answer: (_: string, __: string, ___: "allowed" | "denied") => {} });
-  useEffect(
-    () =>
-      followPetRequests({
-        send: (text) => petRequests.current.send(text),
-        answer: (session, id, decision) => petRequests.current.answer(session, id, decision),
-      }),
-    [],
-  );
+  const sendFromPet = useRef<(text: string) => void>(() => {});
+  useEffect(() => followPetText((text) => sendFromPet.current(text)), []);
 
   // The pet's menu (src/menu) lists the sessions the pet can follow, this
   // device's and the shared ones, and acts through this window.
@@ -266,14 +250,11 @@ function MainWindow() {
   };
   const newSession = (kind: SessionKind) => openSession(source.start(kind));
   menuRequests.current = { newSession, openSession, setPetPrefs: changePet };
-  petRequests.current = {
-    send: (text) => {
-      const mine = list.find((item) => item.kind === "device" && item.deviceId === self?.id);
-      const id = mine?.id ?? source.start("device");
-      source.send(id, text);
-      openSession(id);
-    },
-    answer: (session, id, decision) => source.answer(session, id, decision),
+  sendFromPet.current = (text) => {
+    const mine = list.find((item) => item.kind === "device" && item.deviceId === self?.id);
+    const id = mine?.id ?? source.start("device");
+    source.send(id, text);
+    openSession(id);
   };
 
   const menuFor = (id: string) => sessionMenu(source, t, id, { open: openSession, settings: setSettingsFor });
