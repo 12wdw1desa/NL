@@ -75,20 +75,21 @@ In either mode, runs of one routine never overlap: a firing that arrives while a
 
 ### 3.3 How triggers fire
 
-*Proposal, 2026-12-06.* The user named this the hardest part. A gateway may be self-hosted behind a home router, and its listeners bind to loopback by default (T5), so the outside world often cannot call it, while a webhook needs exactly that. And a trigger fires on its own, so a careless one spends money unseen. The design rests on four rules.
+*Proposal, 2026-12-06.* The gateway is a site on a server with a public HTTPS origin (0002), so it can receive webhooks. What is hard is that every source tells of new things in its own way, or not at all, and that a trigger fires on its own, so a careless one spends money unseen. The design rests on four rules.
 
-**1. The gateway decides, the model does not.** Watching, filtering, and deduplicating are plain gateway code with no model call. A trigger costs no tokens until an event matches; filters are declarative (a field, an operator, a value) and never user code (T8). Whether an item is interesting beyond what filters can say is for the run to judge, and a run may end silently (M5).
+**1. The gateway decides, the model does not.** Receiving, filtering, and deduplicating are plain gateway code with no model call. A trigger costs no tokens until an event matches; filters are declarative (a field, an operator, a value) and never user code (T8). Whether an item is interesting beyond what filters can say is for the run to judge, and a run may end silently (M5).
 
-**2. Every source can be pulled; push is an addition.**
+**2. Each source in the way it offers.**
 
-| Way | Works when | How |
-|---|---|---|
-| Clock | Always | The gateway's scheduler |
-| Pull | The gateway can reach the source; nothing needs to reach the gateway | The gateway polls with conditional requests: GitHub's REST API with `If-None-Match`, where an authorized request answered `304` does not count against the rate limit, at least the interval GitHub's `x-poll-interval` asks for ([GitHub's REST best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api), read 2026-12-06); feeds (RSS, Atom, JSON Feed) with `ETag` and `Last-Modified`. *Proposal:* every 5 minutes for GitHub, 15 for feeds, and never more often than a source asks |
-| Push | The operator has given the user listener a public HTTPS origin (0002) | A webhook to `/hooks/<routine>/<trigger>` on the user listener; GitHub's `X-Hub-Signature-256` or a generic HMAC with the trigger's secret is checked before anything else, the gateway answers within GitHub's 10 seconds and works afterwards ([GitHub's webhook best practices](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks)) |
-| Devices | A node or entry is online | Its events (a button, a sensor, something a desktop sees on the local network) travel up the connection it already holds (`nl-link`), so nothing has to reach in |
+| Source | How the gateway learns of it |
+|---|---|
+| Clock | The gateway's scheduler |
+| Sources with webhooks: GitHub, and any service that can call a URL | A webhook to `/hooks/<routine>/<trigger>` on the user listener. GitHub's `X-Hub-Signature-256`, or a generic HMAC with the trigger's secret, is checked before anything else; the gateway answers within GitHub's 10 seconds and works afterwards ([GitHub's webhook best practices](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks), read 2026-12-06) |
+| Sources without webhooks: news and blog feeds (RSS, Atom, JSON Feed), sites and APIs that only answer | The gateway polls with conditional requests (`ETag`, `Last-Modified`), never more often than the source asks; *proposal:* every 15 minutes by default |
+| The account's devices | Their events (a button, a sensor, something a desktop sees on its local network) travel up the connection each already holds (`nl-link`) |
+| Call | A URL with the routine's token |
 
-A pushed source is still pulled now and then, *proposal* hourly, to catch deliveries lost while the gateway was down; GitHub's documentation leaves redelivery after an outage to the receiver. So push brings speed, and pull keeps it correct. Every self-hosted agent that was read meets the same wall: n8n needs a public base URL or a tunnel for webhooks and falls back to polling behind a VPN, and OpenClaw's Gmail trigger needs a public endpoint through Tailscale Funnel. NL does not hard-wire a relay or tunnel service (E6); an operator who wants push gives the gateway a public origin, and the Routines screen says which way each trigger uses ("Checked every 5 minutes: this gateway cannot be reached from the internet").
+GitHub leaves redelivery after an outage to the receiver, so when the gateway comes back from being down it asks each webhook source once for what changed since its last event (GitHub's REST API with `If-None-Match`, where an authorized `304` does not count against the rate limit, [REST best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)).
 
 **3. Each event fires at most once.** An event is recorded at the gateway (PostgreSQL, E4) under a key from its source, such as GitHub's `X-GitHub-Delivery` or the item's id with the repository, so a redelivery, a poll that sees it again, or both ways finding it fire one run. Each pulled source keeps a cursor. Due schedules and pending events are claimed in a transaction (`FOR UPDATE SKIP LOCKED`), so several gateway instances fire a routine once (the Stage 5 exit criterion).
 
@@ -98,7 +99,7 @@ A pushed source is still pulled now and then, *proposal* hourly, to catch delive
 - *Proposal:* a trigger can collect events over a window and fire once with all of them, for instance new pull requests at most once an hour, which turns a busy repository into one run instead of dozens.
 - Beyond the routine's hourly limit, events are dropped and counted, never queued without bound.
 
-**Credentials.** A source that needs an account (a GitHub token with read access to the repositories) is a connection of the user's, stored in the gateway's vault (T3): usable, never shown again, and removed with the account. For push from GitHub, *proposal:* the gateway shows the webhook URL and secret for the user to add to the repository; it registers the hook itself through the API only when the token is allowed to. A GitHub App per deployment is left for later, since each operator would have to register their own.
+**Credentials.** A source that needs an account (a GitHub token for the repositories) is a connection of the user's, stored in the gateway's vault (T3): usable, never shown again, and removed with the account. *Proposal:* the gateway registers the GitHub webhook itself through the API when the token may manage the repository's hooks, and otherwise shows the URL and secret for the user to add. A GitHub App per deployment is left for later, since each operator would have to register their own.
 
 **When something goes wrong.**
 
@@ -109,8 +110,8 @@ A pushed source is still pulled now and then, *proposal* hourly, to catch delive
 ## 4. Where it lands
 
 - Stage 3: timers, with the harness. Monitors on the built-in shell and file sources come with those toolsets.
-- Stage 5: routines (schedules, pulled sources, webhooks, device events, calls), monitors on remote sources, and the Routines screen; this replaces the roadmap's "routines as data" with this design.
-- Stage 2 needs nothing new, but the gateway's public listener must be able to receive webhooks later (an unauthenticated route that checks a signature, T5).
+- Stage 5: routines (schedules, webhooks, polled feeds, device events, calls), monitors on remote sources, and the Routines screen; this replaces the roadmap's "routines as data" with this design.
+- Stage 2 needs nothing new; the webhook route comes in Stage 5 as a route without a login that checks a signature (T5).
 
 ## 5. For approval
 
@@ -120,5 +121,5 @@ A pushed source is still pulled now and then, *proposal* hourly, to catch delive
 4. Routines as described in section 3, running by default as shared sessions in the gateway's harness, with a one-hour minimum schedule and Claude Code's caps as starting limits.
 5. The hidden `routines` toolset (3.1): approval for create, update, and delete, and no routines created by a routine's own run.
 6. Reusing one session through archive summaries (3.2); the two modes and the default were settled by the user on 2026-12-06.
-7. How triggers fire (3.3): no model call before an event matches, pull for every source with push as an addition and pull as its check, one firing per event, small and grouped events, the user's connections in the vault, and webhooks the user adds by hand unless the token may register them.
+7. How triggers fire (3.3): no model call before an event matches, webhooks where a source has them and polling where it does not, one firing per event, small and grouped events, the user's connections in the vault, and webhooks registered by the gateway when the token allows.
 8. The names: timer (定时器), monitor (监视器), routine (例行任务).
