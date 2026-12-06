@@ -5,7 +5,7 @@ metadata:
   type: project
   scope: The harness core's tool surface on every node and provider, NL toolsets, MCP servers, and how tool calls appear in every UI
   status: active
-  last_verified: 2026-12-05
+  last_verified: 2026-12-06
 ---
 
 The harness offers the model one small, fixed set of tools and reaches every other tool through two of them: `tool_search` finds tools and `use_tool` calls them, on every provider. The rules are M5 and M6 in [[architecture-invariants]]; this entry explains the parts and the reasons, and marks what is still the agent's proposal.
@@ -46,7 +46,7 @@ The core tools (working names; the Stage 3 design note fixes names and schemas):
 - The catalog is live: tools appear when their node comes online or their toolset is installed, and disappear when the node goes offline or the toolset is removed. Replays stay exact because search results are recorded as tool results (E3). A call that races a node going offline fails with a clear error.
 - `use_tool(tool, args)` runs only tools whose definitions the model has seen in this session. Calling an unseen tool returns its definition, and the model calls again. Arguments are checked against the definition, and an error returns the correct definition. If the definition changed since the model saw it, the call fails and returns the new one.
 - The tools found in a session are recorded at compaction, and the new prefix carries their signatures, within a bound, so the model need not search again. Claude Code keeps its discovered tools across compaction the same way.
-- A preset agent, the tool finder, takes a vague need and explores the catalog in its own context with catalog tools of its own *(user, 2026-11-18)*: listing categories, toolsets, and tools, searching, and reading definitions. Its context starts small and is thrown away once it answers, so it can read whole categories. It returns recommended tool ids with reasons. The main agent then loads and calls them, so approvals stay with the main agent. It is the first of the harness's preset agent types.
+- A preset agent, the tool finder, takes a vague need and explores the catalog in its own context with catalog tools of its own *(user, 2026-11-18)*: listing categories, toolsets, and tools, searching, and reading definitions. Its context starts small and is thrown away once it answers, so it can read whole categories. It returns recommended tool ids with reasons. The main agent then loads and calls them, so every call passes the main agent's policy check (T7). It is the first of the harness's preset agent types.
 
 ## Tool output files
 

@@ -121,7 +121,7 @@ The numbers are starting points; Stage 3 measures them against the real provider
 
 *(user, 2026-12-05)* Auto archiving ([UI note](ui.md), 4.11) used to archive every idle session 5 minutes before its prompt cache expired. Archiving exists because carrying on a long conversation without the cache is expensive; a conversation that is not long costs little to read again uncached. So Auto now archives before the cache expires only when the **unmarked tail** is long: the context from the session's last mark (or its last compact, or its start, whichever is latest) to its last message.
 
-- Idle means no running turn, task, approval, or question, so the tail does not grow while the session waits, and the harness decides when the session goes idle.
+- Idle means no running turn, task, or question, so the tail does not grow while the session waits, and the harness decides when the session goes idle.
 - **Tail above the archiving threshold:** archive before the cache expires (5 minutes before the cache lifetime, 4.7), while the summarizing fork still hits the cache.
 - **Tail at or below it:** let the cache expire. If the user comes back, the next request pays for one uncached read of the fixed start, the summaries, and the tail, and the cold-cache rebuild (4.4) drops the marked stretches at the same time. If nobody comes back, the session archives after 3 days, as a plain tidy-up; the archive summary is then made without the cache, which is cheap because the tail is short and the marked stretches are already summarized.
 - The rule counts the tail only. The marked stretches before it already have summaries and leave the context at the next rebuild, and the summaries and the index are bounded (4.4).

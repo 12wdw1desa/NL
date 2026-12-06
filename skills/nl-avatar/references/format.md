@@ -49,7 +49,7 @@ Unknown keys are ignored with a warning.
 
 NL tells the avatar what the character is doing with cue names, never with file names. A pack maps the names it has art for:
 
-- **States**, set by what the harness is doing: `idle`, `listening`, `thinking`, `working`, `speaking`, `approval` (waiting for the user's approval), `question` (waiting for the user's answer), `device` (waiting for a device to come online), `sleeping` (quiet hours), `offline`, `error`.
+- **States**, set by what the harness is doing: `idle`, `listening`, `thinking`, `working`, `speaking`, `question` (waiting for the user's answer), `device` (waiting for a device to come online), `sleeping` (quiet hours), `offline`, `error`.
 - **Expressions**, sent with a message: `neutral` (none), `happy`, `excited`, `sad`, `worried`, `surprised`, `shy`, `pouting`.
 - **Gestures**, played once: `nod`, `shake`, `wave`, `tilt`, `bounce`.
 - **Pointer**, what the user does to the avatar: `hover`, `press`, `drag`.
@@ -59,8 +59,6 @@ A state without its own look falls back along this chain, and every chain ends a
 | State | Falls back to |
 |---|---|
 | `thinking` | `working`, `idle` |
-| `approval` | `question`, `idle` |
-| `question` | `approval`, `idle` |
 | `device` | `sleeping`, `idle` |
 | `offline` | `sleeping`, `idle` |
 | every other | `idle` |
@@ -119,7 +117,7 @@ What shows, highest first: `drag`, `press`, a gesture, `hover`, an expression, a
   "base": { "expression": "outfit-summer" },
   "states": {
     "working":  { "expression": "focused", "params": { "ParamEyeSmile": 0.2 } },
-    "approval": { "expression": "hopeful" },
+    "question": { "expression": "curious" },
     "device":   { "params": { "ParamEyeLOpen": -0.7, "ParamEyeROpen": -0.7 } }
   },
   "expressions": {
