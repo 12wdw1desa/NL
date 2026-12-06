@@ -1,6 +1,6 @@
 # Timers, monitors, and routines
 
-**Status: approved by the user on 2026-12-06, with the amendments marked in the text; section 5 lists them and the few proposals left.** The user asked for two kinds of scheduled and event-driven work: inside a session, timers and monitors that have a maximum lifetime and end with the session; and at the gateway, triggers and schedules that last until they are removed, such as collecting the news every day or reacting to a new pull request on GitHub. Items still marked *proposal* are the agent's. It builds on [0003](0003-modules-entries-and-context-tools.md) (a microcontroller's harness at the gateway, the core tools) and fills in the routines of the [Stage 5 roadmap](../../.agents/plan/roadmap.md#stage-5-extend-tools-routines-remote-capabilities).
+**Status: approved by the user on 2026-12-06, with the amendments marked in the text and listed in section 5.** The details still marked *proposal* were the agent's and were approved with the rest; their numbers are starting points that Stage 5 measures (E7). The user asked for two kinds of scheduled and event-driven work: inside a session, timers and monitors that have a maximum lifetime and end with the session; and at the gateway, triggers and schedules that last until they are removed, such as collecting the news every day or reacting to a new pull request on GitHub. It builds on [0003](0003-modules-entries-and-context-tools.md) (a microcontroller's harness at the gateway, the core tools) and fills in the routines of the [Stage 5 roadmap](../../.agents/plan/roadmap.md#stage-5-extend-tools-routines-remote-capabilities).
 
 ## 1. What the references do
 
@@ -18,7 +18,7 @@ Read on 2026-12-06: the Claude Code source in `.ref/claude-code` (`69593ba`, 202
 
 ## 2. In a session: timers and monitors
 
-Both belong to the session that made them: they appear in its record, and the user sees them on the session. *(user, 2026-12-06)* Archiving does not cancel them. Auto archiving exists to save tokens, so an idle session archives whether or not it has timers, and a timer that fires after its session has archived carries the session on from its archive summary, as a reused routine session does (3.2). *Proposal:* monitors follow the same rule, and the user's End session cancels both.
+Both belong to the session that made them: they appear in its record, and the user sees them on the session. *(user, 2026-12-06)* Archiving does not cancel them. Auto archiving exists to save tokens, so an idle session archives whether or not it has timers, and a timer that fires after its session has archived carries the session on from its archive summary, as a reused routine session does (3.2). *(user, 2026-12-06)* Monitors follow the same rule, and the user's End session cancels both.
 
 **Timers.** *(user, 2026-12-06: the same design as Claude Code's session cron.)* The model sets a timer with a prompt and a time: once at a moment or after a delay, or repeating on a cron expression. When it fires, the harness appends the prompt to the session as a notice (M2) and starts a turn.
 
@@ -47,7 +47,7 @@ A **routine** is a saved prompt with one or more triggers, kept at the gateway f
 
 **Trust** (T6, T7, as in Claude Code). The saved prompt is the run's assignment, because the user saved it. What the trigger brings (the webhook payload, the call's text) reaches the run wrapped and labeled as untrusted data, and the prompt must say what to do with it. A run never counts as the user's approval: an action that needs approval waits for the user, and the run says so where the user will see it.
 
-**Limits** (E7, product rule 4). Runs per hour per routine and per account, up to figures the operator sets (*proposal*, as the user ruled for the cloud monitors' figures), with events beyond them dropped and counted; a daily spending limit per routine, low by default; contacting the user respects quiet hours and the limit on proactive contact. A routine created, changed, or deleted from a conversation shows an undo card (3.1).
+**Limits** (E7, product rule 4). Runs per hour per routine and per account, up to figures the operator sets *(user, 2026-12-06)*, with events beyond them dropped and counted; a daily spending limit per routine, low by default; contacting the user respects quiet hours and the limit on proactive contact. A routine created, changed, or deleted from a conversation shows an undo card (3.1).
 
 **Where it shows.** A Routines screen in the desktop main window (and the user site): each routine with its triggers, next run, the last runs that open their sessions, Run now, Pause, and spending. A run's session is marked with its routine and trigger.
 
@@ -57,7 +57,7 @@ A **routine** is a saved prompt with one or more triggers, kept at the gateway f
 
 - *(user, 2026-12-06)* Nothing in the toolset asks for approval. Create, update, and delete take effect at once and show an undo card with the whole routine (prompt, triggers, session mode, where it runs, and its spending limit), whose Undo reverses the change (T7, reserved decision 7).
 - The saved prompt must stand on its own, since a run starts without the conversation that made it; the tool's description says so.
-- *Proposal:* a session started by a routine cannot create routines, so that a routine cannot multiply itself (E7).
+- *(user, 2026-12-06)* A session started by a routine cannot create routines, so that a routine cannot multiply itself (E7).
 - The timers and monitors of section 2 are hidden the same way, in the `timers` and `monitors` toolsets.
 
 ### 3.2 New session each run, or one session reused
@@ -71,7 +71,7 @@ In either mode, runs of one routine never overlap: a firing that arrives while a
 
 ### 3.3 How triggers fire
 
-*Proposal, 2026-12-06.* The user named this the hardest part: one gateway carries the triggers of a great many accounts, and simple periodic polling, a loop that wakes every so often to look for due work, both fires late and keeps the server busy when nothing is due. So nothing here wakes up to look. Time is held by timers that sleep until the next firing, outside events reach the gateway only as webhooks, and whatever must be watched is watched by monitors on other machines (3.4), so the work done is proportional to what fires, never to how many triggers exist. All of it runs on PostgreSQL and Redis alone (E4), from one process on the small server to many instances of the same binary.
+*The agent's design, approved by the user on 2026-12-06.* The user named this the hardest part: one gateway carries the triggers of a great many accounts, and simple periodic polling, a loop that wakes every so often to look for due work, both fires late and keeps the server busy when nothing is due. So nothing here wakes up to look. Time is held by timers that sleep until the next firing, outside events reach the gateway only as webhooks, and whatever must be watched is watched by monitors on other machines (3.4), so the work done is proportional to what fires, never to how many triggers exist. All of it runs on PostgreSQL and Redis alone (E4), from one process on the small server to many instances of the same binary.
 
 **What the references do** (read 2026-12-06):
 
@@ -167,10 +167,10 @@ With metering by actual use (below), the choice is an economic one: a periodic p
 **The agent creates them.** A hidden `cloud_monitors` toolset (3.1), found with `tool_search`:
 
 - `test` runs a program in a sandbox on a monitor node for up to a minute and returns its events, its log, and what it used: processor time per check, memory held, traffic, and how long a start took. The agent tries a program before saving it.
-- `create` saves a program with its way of running (periodic with its interval, or continuous), its limits, and the routine trigger it feeds. An approval card shows the whole program, what it feeds, and its estimated cost per day, computed from what `test` measured, at the chosen interval and beside a few others, so that the user sees what a higher frequency would cost (T7, reserved decision 7).
-- `list`, `logs`, `update` (with approval), `pause`, `resume`, `delete`.
+- `create` saves a program with its way of running (periodic with its interval, or continuous), its limits, and the routine trigger it feeds. *(user, 2026-12-06)* It asks for no approval, as the `routines` toolset does not: a microcontroller has no way to answer one, and a task the user gave must not stall on an approval and leave its routine unset. The cloud monitor takes effect at once and shows an undo card with the whole program, what it feeds, and its estimated cost per day, computed from what `test` measured, at the chosen interval and beside a few others, so that the user sees what a higher frequency would cost; its daily spending limit is the policy that bounds it (T7, reserved decision 7).
+- `list`, `logs`, `update` (with an undo card, as `create`), `pause`, `resume`, `delete`.
 - The tool's description carries the `Monitor` advice above, says what the sandbox image contains and what it cannot reach, and forbids putting credentials in a program.
-- The usual flow is one request from the user ("tell me when this page changes"), and one approval that saves the cloud monitor together with the routine it feeds. The Routines screen shows each program and lets the user edit it.
+- The usual flow is one request from the user ("tell me when this page changes"), and one undo card that shows the cloud monitor together with the routine it feeds. The Routines screen shows each program and lets the user edit it.
 
 **Monitor nodes.** The `nl-node` binary in its monitor role: no harness and no model, only a supervisor of sandboxes, a timing wheel for the periodic programs, the metering, and the delivery of events. Two kinds:
 
@@ -217,14 +217,9 @@ Approved by the user on 2026-12-06. The user's amendments, made in the text abov
 - Session monitors last at most 24 hours.
 - Timers and monitors are hidden built-in toolsets, and there is no sleep tool.
 - Routines have no minimum interval.
-- The `routines` toolset asks for no approval: create, update, and delete take effect at once and show an undo card.
+- Nothing asks for approval: the `routines` and `cloud_monitors` toolsets create, update, and delete at once and show an undo card. A microcontroller has no way to answer an approval, and a task the user gave must not stall on one.
 - One session reused through archive summaries (3.2), and how triggers fire (3.3), as proposed.
 - Cloud monitors as designed (3.4), metered by actual use; their figures (the free allowance, the prices, the memory reading interval) are set by the operator, not fixed in NL.
 - Names: timer (定时器), session monitor (监视器), monitor node (云监视节点), routine (定时任务), cloud monitor (云监视任务).
 
-Still the agent's proposals:
-
-1. Monitors follow the timers' rule: a running monitor does not keep its session from archiving, and an event that arrives afterwards carries the session on.
-2. The user's End session cancels the session's timers and monitors; Auto archiving does not.
-3. Run limits per routine and per account are figures the operator sets, as the cloud monitors' are.
-4. A session started by a routine cannot create routines (3.1).
+Also approved on 2026-12-06, after the agent proposed them: monitors follow the timers' rule (a running monitor does not keep its session from archiving, and an event that arrives afterwards carries the session on); the user's End session cancels a session's timers and monitors, and Auto archiving does not; run limits per routine and per account are figures the operator sets; a session started by a routine cannot create routines (3.1).

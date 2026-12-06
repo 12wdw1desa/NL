@@ -66,7 +66,7 @@ The user's design of 2026-11-19, given with the menus on each control ([docs/des
 - **Edit** a user message: rewind to the checkpoint before it and send the new text.
 - **Branch** a session, and **carry on** (话题续聊): a new session from this one's conversation, or from a summary of it, which carries the topic on with a short context.
 
-The agent's design, a proposal that the Stage 3 design note settles:
+The agent's design, approved by the user with the desktop prototype on 2026-12-06; the Stage 3 design note fills in the details:
 
 - Every line has an id and names the line it follows, so the lines form a tree, as pi's entries do (`id`, `parentId`, read 2026-11-19). The head, where the next line attaches, is the last line appended, or the checkpoint named by the last head record, a line that only moves the head. A rewind, and showing another version, append a head record; an edit appends the new message under the checkpoint before the old one. The history (M3) is the path from the first line to the head.
 - A checkpoint is a line that ends a step: a user message, a notice, or the last tool result of a model response. Rewinding to before a block goes to the checkpoint before its step, so a model response is never cut in half.

@@ -1,6 +1,6 @@
 # Modules, microcontrollers, and the context tools
 
-**Status: proposed, 2026-12-05; rewritten 2026-12-06.** Sections 1 and 4 record what the user decided; sections 2 and 3 are the agent's proposal for cutting the code along those lines, rewritten on 2026-12-06 after the user rejected the first version, which had a microcontroller run no loop and the gateway run its turns. Items marked *proposal* are the agent's and wait for the user; section 7 lists them. The rules this changes (P2, P6, E1, E5, S2, S5, S7, S8, M6) are amended in [architecture-invariants](../../.agents/memory/architecture-invariants.md).
+**Status: approved by the user on 2026-12-06.** Sections 1 and 4 record what the user decided; sections 2 and 3 cut the code along those lines, rewritten on 2026-12-06 after the user rejected the first version, which had a microcontroller run no loop and the gateway run its turns, and then approved. The one detail still marked *proposal*, the shared file system's store, is settled in Stage 4. The rules this changes (P2, P6, E1, E5, S2, S5, S7, S8, M6) are amended in [architecture-invariants](../../.agents/memory/architecture-invariants.md).
 
 ## 1. What the user decided
 
@@ -32,7 +32,7 @@ Dependencies point one way: `nl-harness` uses `nl-core`, `nl-fs`, and `nl-link`;
 
 **The NL model protocol.** A node sends the gateway a request in NL's own form: the messages, the tool definitions, and the binding it wants (a name the operator configured, never a URL or a provider's model id). The gateway's adapter for that binding turns it into the upstream request and turns the upstream stream back into NL events: thinking deltas, working text deltas, tool call starts and argument deltas, usage, and the stop reason. Two rules keep the prefix cache working (M2): the translation is deterministic, so the same NL request always produces the same upstream bytes, and an adapter appends, never reorders. The gateway records each session's last request from this form (S5). The provider-cache spike measures it through the gateway.
 
-**The harness protocol.** *Proposal.* The loop reaches the harness through one interface (section 2). On a desktop or a server node the harness is in the same process; for a microcontroller it is the gateway's, which embeds `nl-harness`, and the interface is carried over `nl-link`:
+**The harness protocol.** The loop reaches the harness through one interface (section 2). On a desktop or a server node the harness is in the same process; for a microcontroller it is the gateway's, which embeds `nl-harness`, and the interface is carried over `nl-link`:
 
 - Each step, the device's loop sends what is new: the user's input, and the results of the tool calls it ran. The gateway appends it to the session's JSONL, builds the request from the JSONL (M2), sends it, and streams the model's events back to the device. *(user, 2026-12-06: the JSONL is at the gateway, so the request is made there.)*
 - The loop handles `message`, `ask`, and `finish` itself (M5). It sends the other core tools (files, web, `mark`, `compact`, `tool_search`, `use_tool`) to the harness at the gateway, runs its own affordances on the device within their safe ranges (T7), and calls other nodes' tools remotely (S8).
@@ -76,7 +76,7 @@ Each way of summarizing tells the model something different about what came befo
 | Mark | The model called `mark` | A part of the work was finished and marked by the model; this is what it achieved |
 | Compact | The model called `compact`, or the user compacted the session with Summarize now *(user, 2026-12-06)* | The model judged the earlier context no longer needed |
 | Autocompact | The context reached the compaction threshold | The context was only full; the work may be in the middle, so what was in progress is kept exactly |
-| Archive | The session was idle for its archiving time after its last turn and was archived (4.11 of the UI note); also, *proposal*, when the user ended it or the gateway compacted for a node that went away, with the reason named | The conversation ended some time ago; this is the record to carry on from |
+| Archive | The session was idle for its archiving time after its last turn and was archived (4.11 of the UI note); also *(user, 2026-12-06)* when the user ended it or the gateway compacted for a node that went away, with the reason named | The conversation ended some time ago; this is the record to carry on from |
 
 The framings and instructions are English text in the harness (M1), each with a replay test (E3).
 
@@ -179,13 +179,9 @@ Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolset
 - Stage 2: the model proxy is the gateway's service core with its adapters (DeepSeek and a fake), speaking the NL model protocol to nodes.
 - Stage 3: `nl-proto` gains the model protocol and the harness protocol; `nl-link`, `nl-core`, and `nl-harness` are built, with `mark` and `compact` among the core tools; the command-line and desktop shells use them.
 - Stage 4: `nl-fs` and the gateway's store.
-- Stage 5: remote environments, beside remote tools and tasks (S8); placing them in Stage 5 is the agent's proposal.
+- Stage 5: remote environments, beside remote tools and tasks (S8); the agent placed them in Stage 5.
 - V2: the device runs `nl-core` on `nl-link`, and its harness is at the gateway.
 
-## 7. For approval
+## 7. Decisions
 
-Settled by the user on 2026-12-06: when marked stretches are dropped and how many summaries stay in full (4.4); the archiving threshold's floor of 32K (4.6); a compaction the user asks for uses the compact framing (4.3); the cache lifetime is the user's setting, 3 days by default (4.7). Still waiting for the user:
-
-1. The rewritten module cut (section 2): the loop and the link on every end, microcontrollers included; the harness in the same process on a desktop and at the gateway for a microcontroller, behind one interface.
-2. The harness protocol (section 3): the device sends what is new each step and the gateway builds the request; the loop handles `message`, `ask`, and `finish`, and the gateway serves the other core tools.
-3. That a session the user ends, or one the gateway compacts for a node that went away, uses the archive framing (4.3).
+Approved by the user on 2026-12-06: the module cut (section 2); the harness protocol (section 3); when marked stretches are dropped and how many summaries stay in full (4.4); the archiving threshold's floor of 32K (4.6); a compaction the user asks for uses the compact framing, and a session the user ends or the gateway compacts for a node that went away uses the archive framing (4.3); the cache lifetime is the user's setting, 3 days by default (4.7).
