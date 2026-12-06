@@ -86,11 +86,11 @@ The framings and instructions are English text in the harness (M1), each with a 
 
 **When the harness rebuilds.** Only between steps, before the next request, and only when there is a marked stretch to drop:
 
-- **The context reaches the compaction threshold.** The harness rebuilds first, which needs no model call. Only if the context is still above the threshold does it autocompact.
+- **The context reaches the working threshold (4.7).** The harness rebuilds first, which needs no model call. Only if the context is still above the threshold does it autocompact.
 - **The cache is already cold.** When the time since the session's last request exceeds the provider's cache lifetime (measured by the provider-cache spike), the next request misses entirely anyway, so a rebuild then costs nothing extra and makes every later request smaller. This is what lets a session with a short unmarked tail outlive its cache instead of being archived (4.6).
 - **`compact` and archiving** start a new prefix anyway (4.2, 4.3); the rebuilt layout below carries over into it.
 
-A rebuild must bring the context down to a target well below the threshold, half of it to begin with, so that rebuilds are rare: each one is followed by at least half a threshold of new conversation before the next.
+A rebuild must bring the context down to a target well below the working threshold, half of it to begin with, so that rebuilds are rare: each one is followed by at least half a threshold of new conversation before the next.
 
 **The layout after a rebuild**, in order, from least to most often changed:
 
@@ -102,8 +102,8 @@ A rebuild must bring the context down to a target well below the threshold, half
 | The rest | Everything after the last marked stretch, as it was | Every step appends to it |
 
 - **Every summary goes to the gateway's archive.** *(user, 2026-12-05)* Every summary of every kind (mark, compact, autocompact, archive) is stored in the account's read-only `/compacts/` folder at the gateway (S3, S5), which already collects them so that all of them can be traced in one place; its first line is its title, and it names its session and the stretch it covers. An older mark leaves the context as one index line pointing there, and the model reads the whole summary with `read` or finds it with `grep` when it needs it. Nothing is lost, and the context stays bounded.
-- **Recent summaries are kept in batches.** To begin with, at least 4 and at most 8 stay in full. A rebuild that would leave more than 8 moves the oldest 4 into the index together. The other rebuilds leave the summaries block as it was and change the prompt only after it, so the miss covers only the rest. The number is also bounded by size: when the summaries would take more than a tenth of the threshold, the oldest move to the index early.
-- **The index is bounded too.** Past a tenth of the threshold, its oldest lines collapse into one line naming how many earlier marks there are and where in `/compacts/` they are.
+- **Recent summaries are kept in batches.** To begin with, at least 4 and at most 8 stay in full. A rebuild that would leave more than 8 moves the oldest 4 into the index together. The other rebuilds leave the summaries block as it was and change the prompt only after it, so the miss covers only the rest. The number is also bounded by size: when the summaries would take more than a tenth of the working threshold (4.7), the oldest move to the index early.
+- **The index is bounded too.** Past a tenth of the working threshold, its oldest lines collapse into one line naming how many earlier marks there are and where in `/compacts/` they are.
 - **Determinism.** A rebuild appends a line to the JSONL naming the stretches it dropped and the summaries it moved, and the prompt is built from that line alone, so every device that runs a shared session's turn sends the same bytes. Rewinding to a checkpoint before the rebuild still restores the prompt sent there (M2), and every line stays in the JSONL (S2).
 
 The numbers are starting points; Stage 3 measures them against the real provider and replaces them (E7).
@@ -118,14 +118,43 @@ The numbers are starting points; Stage 3 measures them against the real provider
 *(user, 2026-12-05)* Auto archiving ([UI note](ui.md), 4.11) used to archive every idle session 5 minutes before its prompt cache expired. Archiving exists because carrying on a long conversation without the cache is expensive; a conversation that is not long costs little to read again uncached. So Auto now archives before the cache expires only when the **unmarked tail** is long: the context from the session's last mark (or its last compact, or its start, whichever is latest) to its last message.
 
 - Idle means no running turn, task, approval, or question, so the tail does not grow while the session waits, and the harness decides when the session goes idle.
-- **Tail above the archiving threshold:** archive 5 minutes before the cache expires, as before, while the summarizing fork still hits the cache.
+- **Tail above the archiving threshold:** archive before the cache expires (5 minutes before a stated lifetime, or before the safe idle time the gateway learned, 4.7), while the summarizing fork still hits the cache.
 - **Tail at or below it:** let the cache expire. If the user comes back, the next request pays for one uncached read of the fixed start, the summaries, and the tail, and the cold-cache rebuild (4.4) drops the marked stretches at the same time. If nobody comes back, the session archives after 3 days, as a plain tidy-up; the archive summary is then made without the cache, which is cheap because the tail is short and the marked stretches are already summarized.
 - The rule counts the tail only. The marked stretches before it already have summaries and leave the context at the next rebuild, and the summaries and the index are bounded (4.4).
 - A number of minutes the user chose in Settings is kept as it is; only Auto follows this rule.
-- *Proposal:* the archiving threshold starts at a quarter of the compaction threshold, and Stage 3 sets it from the provider's prices: where an uncached read of the tail costs about as much as the summarizing fork on a cached prompt plus its output.
-- **Claude Code's idle compaction, for comparison** (its settings reference, `idleCompaction`, read 2026-12-05): it compacts a conversation idle for about an hour since its last request, just before Anthropic's one-hour prompt cache expires, only on that one-hour cache (never on the five-minute one), and only when the whole context has reached `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`, 200,000 tokens by default and never below 100,000. It counts the whole context because it has no marks; NL counts the unmarked tail, since marked stretches are already summarized.
+- *Proposal, 2026-12-06:* the archiving threshold follows the prices, like the working threshold (4.7): archive early when carrying on uncached would cost more than 4 times archiving now, that is, when the tail and the summaries, read at the miss price, cost more than 4 times the summarizing fork on the cached prompt plus its output. The factor 4 is what keeping a conversation whole is worth over a summary. With DeepSeek's prices and a context of about 130K this comes to about 40K tokens of tail and summaries, on Flash and on Pro alike.
+- **Claude Code's idle compaction, for comparison** (its settings reference, `idleCompaction`, read 2026-12-05): it compacts a conversation idle for about an hour since its last request, just before Anthropic's one-hour prompt cache expires, only on that one-hour cache (never on the five-minute one), and only when the whole context has reached `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`, 200,000 tokens by default and never below 100,000. It counts the whole context because it has no marks; NL counts the unmarked tail, since marked stretches are already summarized, and its threshold is lower because DeepSeek charges 30 to 50 times a hit for a miss, where Anthropic charges 10 times.
 
+### 4.7 The context budget
 
+*Proposal, 2026-12-06.* The user pointed out that nearly every model now has a context window of about 1M tokens, that some users will cap it lower, at 512K for instance, to save money, and that NL must spend very few tokens. A threshold set as a share of the window would then let every session grow to hundreds of thousands of tokens, and every step would read all of it. So the thresholds follow cost, not the window.
+
+**What DeepSeek charges and caches** ([pricing](https://api-docs.deepseek.com/quick_start/pricing) and [context caching](https://api-docs.deepseek.com/guides/kv_cache), read 2026-12-06): both `deepseek-flash` and `deepseek-v4-pro` have a 1M window. Per million input tokens, a cache miss costs 50 times a hit on Flash ($0.30 against $0.006 at peak) and 30 times on Pro ($1.32 against $0.044); output costs $1.20 and $3.96. Off-peak hours cost half. The cache matches whole prefix units only, is built in seconds, is best effort, and is cleared "typically within a few hours to a few days" after it stops being used; no fixed lifetime is stated. Each response reports `prompt_cache_hit_tokens` and `prompt_cache_miss_tokens`.
+
+**Three sizes.**
+
+| Size | Who sets it | What it does |
+|---|---|---|
+| Window | The model | Never reached |
+| Context limit | The user, in Settings > Sessions: Auto (the default), 128K, 256K, 512K, or 1M | A hard ceiling: the harness compacts before the context passes it, whatever else holds |
+| Working threshold | The harness, per session | Where it rebuilds (4.4) or autocompacts; replaces "the compaction threshold" of S5 and M7, and the output threshold is set below it |
+
+**The working threshold is where carrying the context costs more than shrinking it.** Every step reads the whole context, at the hit price while the cache holds. A rebuild or a compact costs one fork on a cached prompt, the summary's output, and one uncached read of what follows the change. Carrying a context that is larger by one step's growth costs that growth at the hit price on every later step. The two balance where the context has grown, since its last rebuild, by about `sqrt(2 × rebuild cost × growth per step ÷ hit price)`.
+
+- With DeepSeek's prices, a rebuild that leaves about 20K uncached and a 2K summary, and about 3K of growth per step, this comes to about 95K of growth on Flash and 70K on Pro: a working threshold of roughly 100K to 150K, whatever the window. A 1M window does not make long contexts cheaper; it only makes them possible.
+- The harness computes it per session from the binding's prices, which the gateway serves with the binding, and from the session's own growth per step, and keeps it between 32K (so that short tasks do not rebuild over and over) and the context limit. Peak and off-peak prices scale together, so the time of day does not move it.
+- A user who sets the context limit to a number gives a ceiling, not a target: Auto still works below it. *Proposal:* Settings also offers Keep more, which sets the working threshold to the context limit, for long tasks where a full context matters more than its cost.
+
+**When the cache will expire.** DeepSeek states no lifetime, so "5 minutes before the cache expires" (4.6) needs an estimate. The gateway sees every request and its hit and miss counts, so it learns, per binding, the longest idle gap after which the first request still hit the cache almost entirely, and serves that as the binding's safe idle time. Until it has seen enough, it uses one hour. Where a provider states a lifetime (Anthropic's five minutes or one hour), the stated one is used.
+
+**Other rules that keep the cache hit:**
+
+- A session keeps one upstream key for its life (the gateway pins it), since a cache may not be shared across keys; the provider-cache spike checks.
+- The fixed start is byte-identical across all sessions of all accounts (system prompt and core tools); the memory snapshot comes after it, so the sessions of one account share the snapshot too until memory changes.
+- Background summaries that nobody waits for, such as the 3-day tidy-up archive of a cold session, run in off-peak hours, when they cost half.
+- The gateway records hits and misses per request, the usage screen shows the cache hit rate, and a falling rate is a regression (E7).
+
+## 5. The tools, all together
 
 Every session of the main agent has the same core tools on every node and provider (M6). Working names; the Stage 3 design note fixes names and schemas.
 
@@ -158,5 +187,6 @@ Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolset
 1. The module cut of section 2, and `nl-link` as the only part that must fit a microcontroller.
 2. An entry's turns run in the gateway (section 3), rather than on a server node every owner must run.
 3. When marked stretches are dropped, and how many summaries stay in full (4.4): only at a rebuild, triggered by the compaction threshold or a cold cache, never at the `mark` call; summaries move to an index of files in batches.
-4. The archiving threshold of 4.6 and its starting value.
-5. The names `mark` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).
+4. The archiving threshold of 4.6, set from prices with the factor 4.
+5. The context budget of 4.7: a working threshold set from prices rather than the window, the context limit as a ceiling with Auto by default, Keep more, and the safe idle time the gateway learns.
+6. The names `mark` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).
