@@ -162,7 +162,7 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 **Build:**
 - Toolsets in NL's format and MCP servers used directly, found with tool_search and called through use_tool (M6, [tool-system](../memory/tool-system.md)), under a permission policy (T7), with tool output marked untrusted (T6, T10). The skill that turns an MCP server into an NL toolset, and the tool finder preset agent. The tools screen wired.
 - Whether and how local tool processes are confined, settled in this stage's design note. The permission policy is required either way. The candidates are what agent harnesses already use: operating-system sandboxing on a desktop and containers on a server (T8).
-- Routines as data: an event or a schedule leads to a prompt. Proactive contact with quiet hours, a frequency limit, and a spending limit (product rule 4, E7). A routine runs once per account even when several nodes are running.
+- Routines as data: an event or a schedule leads to a prompt; proposed in [0004](../../docs/design/0004-timers-monitors-and-routines.md) with session timers and monitors (user, 2026-12-06). Proactive contact with quiet hours, a frequency limit, and a spending limit (product rule 4, E7). A routine runs once per account even when several nodes are running.
 - Remote capabilities (S8, P3): the capability registry at the gateway, remote tool calls, and tasks as remote sub-agents, all routed through the gateway. The nodes screen wired.
 
 **Not yet:** a registry or marketplace; third-party code loaded into the node process; direct routes between nodes (Stage 8).
