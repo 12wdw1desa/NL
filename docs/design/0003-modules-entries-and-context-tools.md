@@ -2,6 +2,8 @@
 
 **Status: proposed, 2026-12-05.** Sections 1 to 3 record what the user decided on 2026-12-05 and how the agent proposes to cut the code along those lines; section 4 records two tools the user designed. Items marked *proposal* are the agent's and wait for the user. The rules this changes (P2, P6, E1, E5, S2, S5, M6) were amended in [architecture-invariants](../../.agents/memory/architecture-invariants.md) the same day.
 
+**Rejected in part by the user on 2026-12-06.** Sections 1 to 3, and the V2 line of section 6, are wrong and are being rewritten: a microcontroller runs the agent loop; the loop is not a function that runs one turn; and an entry calls the distributed gateway, so its turns do not run in the gateway and no server node is needed for them. The same day the user settled 4.4, the 32K floor of 4.6, and the framing of a compaction the user asks for (4.3); section 7 lists what is still open.
+
 ## 1. What the user decided
 
 - **The gateway's service core makes the model requests.** It speaks every upstream protocol (DeepSeek first, others as they are added), holds the keys, enforces the limits, and keeps each session's last request. Nodes speak one NL protocol to the gateway and know no provider. *Why:* upstream protocols differ, and a device that is hard to update should never need new firmware because a provider changed.
@@ -68,7 +70,7 @@ Each way of summarizing tells the model something different about what came befo
 | Kind | Made when | What the framing tells the model |
 |---|---|---|
 | Mark | The model called `mark` | A part of the work was finished and marked by the model; this is what it achieved |
-| Compact | The model called `compact` (or the user chose Summarize now, *proposal*) | The model judged the earlier context no longer needed |
+| Compact | The model called `compact`, or the user compacted the session with Summarize now *(user, 2026-12-06)* | The model judged the earlier context no longer needed |
 | Autocompact | The context reached the compaction threshold | The context was only full; the work may be in the middle, so what was in progress is kept exactly |
 | Archive | The session was idle for its archiving time after its last turn and was archived (4.11 of the UI note); also, *proposal*, when the user ended it or the gateway compacted for a node that went away, with the reason named | The conversation ended some time ago; this is the record to carry on from |
 
@@ -76,7 +78,7 @@ The framings and instructions are English text in the harness (M1), each with a 
 
 ### 4.4 When marked stretches are dropped
 
-*Proposal, 2026-12-05.* The user asked for marked stretches to leave the context while their summaries stay, for only the latest few summaries to stay in full so that a long session does not fill up with them, and for as little cache breakage as possible.
+*Settled with the user, 2026-12-05 and 2026-12-06.* The user asked for marked stretches to leave the context while their summaries stay, for only the latest few summaries to stay in full so that a long session does not fill up with them, and for as little cache breakage as possible.
 
 **What a rebuild costs.** The provider caches prompts by prefix, so a change at one position makes everything after it a cache miss. Dropping a stretch therefore costs one uncached read of everything after the first change, and nothing before it. Three rules follow:
 
@@ -120,7 +122,7 @@ The numbers are starting points; Stage 3 measures them against the real provider
 - **Tail at or below it:** let the cache expire. If the user comes back, the next request pays for one uncached read of the fixed start, the summaries, and the tail, and the cold-cache rebuild (4.4) drops the marked stretches at the same time. If nobody comes back, the session archives after 3 days, as a plain tidy-up; the archive summary is then made without the cache, which is cheap because the tail is short and the marked stretches are already summarized.
 - The rule counts the tail only. The marked stretches before it already have summaries and leave the context at the next rebuild, and the summaries and the index are bounded (4.4).
 - A number of minutes the user chose in Settings is kept as it is; only Auto follows this rule.
-- **The archiving threshold** *(user, 2026-12-06)* is a setting in Settings > Sessions: 128K by default, with a floor, and the context length (4.7) as its ceiling. *Proposal:* the floor is 32K, below which nearly every idle session would be archived early.
+- **The archiving threshold** *(user, 2026-12-06)* is a setting in Settings > Sessions: 128K by default, with a floor, and the context length (4.7) as its ceiling. The floor is 32K *(user, 2026-12-06)*, below which nearly every idle session would be archived early.
 - **Claude Code's idle compaction, for comparison** (its settings reference, `idleCompaction`, read 2026-12-05): it compacts a conversation idle for about an hour since its last request, just before Anthropic's one-hour prompt cache expires, only on that one-hour cache (never on the five-minute one), and only when the whole context has reached `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`, 200,000 tokens by default and never below 100,000. It counts the whole context because it has no marks; NL counts the unmarked tail, since marked stretches are already summarized, and sets the threshold by the context length rather than a fixed minimum.
 
 ### 4.7 Context length and the cache
@@ -176,9 +178,8 @@ Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolset
 
 ## 7. For approval
 
-1. The module cut of section 2, and `nl-link` as the only part that must fit a microcontroller.
-2. An entry's turns run in the gateway (section 3), rather than on a server node every owner must run.
-3. When marked stretches are dropped, and how many summaries stay in full (4.4): only at a rebuild, triggered by the compaction threshold or a cold cache, never at the `mark` call; summaries move to an index of files in batches.
-4. The archiving threshold's floor of 32K (4.6); the threshold itself, 128K by default up to the context length, is the user's (2026-12-06).
-5. The safe idle time the gateway learns (4.7).
-6. The names `mark` and `compact`, and that the user's Summarize now and a session the user ends or the gateway compacts use the compact and archive framings (4.3).
+The user's answers of 2026-12-06:
+
+- **Rejected:** the module cut of section 2 and an entry's turns running in the gateway (section 3). Rewritten once the user has confirmed what the loop holds and what a microcontroller borrows from the gateway.
+- **Settled:** when marked stretches are dropped and how many summaries stay in full (4.4); the archiving threshold's floor of 32K (4.6); a compaction the user asks for uses the compact framing (4.3).
+- **Open:** the safe idle time the gateway learns (4.7). The user answered "three days, a time the user sets, not NL's to work out"; which setting that is waits for the user. Also open: that a session the user ends, or one the gateway compacts for a node that went away, uses the archive framing (4.3).

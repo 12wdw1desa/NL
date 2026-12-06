@@ -420,7 +420,7 @@ Notices, forks, checkpoints, and working text have no name in the interface; it 
 9. Whether the user site should also offer chat in a browser. That would make the browser a new kind of node, and a new end is the user's decision.
 10. Settled on 2026-11-30 by the user: a shared session runs on the device the user is using it from, its JSONL is kept at the gateway, its tools are mostly remote tools, and a notice tells it which device the user is on (4.10, S2). What two devices sending to it at once do, and where its tool outputs are kept, are open points in [distributed-design](../../.agents/memory/distributed-design.md), for the Stage 4 design note.
 11. How the harness matches tasks to sessions; whether dispatching is a core tool or a toolset (M6); how a result reaches the dispatching session (as a notice, S4) and the user once the dispatcher is archived; and the limits on how many sessions one dispatch may start, and on what they may spend (E7). The Stage 5 design note settles these.
-12. The default idle time before a session archives itself, and whether a task waiting for an offline device keeps its session open indefinitely.
+12. Whether a task waiting for an offline device keeps its session open indefinitely. The default idle time was settled by the user on 2026-12-01: Auto (4.11).
 13. Settled on 2026-11-30 by the user: released builds show Live2D with a runtime the user installs, as dsh-go does; NL never ships one (section 6).
 14. Whether the app gets an import of its own, for a folder or a zip, beside the agent skill.
 15. Whether the main window's avatars, in the header and beside bubbles, follow the avatar chosen for the pet, and in which mode.
