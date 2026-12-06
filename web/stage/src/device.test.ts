@@ -323,6 +323,6 @@ describe("device face renderer", () => {
 
     // Sanity check pure sampler helper.
     expect(sampleLedBrightness("steady", 0)).toBe(1);
-    expect(sampleLedBrightness("off", 0)).toBeLessThan(0.1);
+    expect(sampleLedBrightness("off", 0)).toBeLessThan(0.2);
   });
 });

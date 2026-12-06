@@ -258,35 +258,35 @@ export function sampleLedBrightness(
   const t = Math.max(0, tMs);
   switch (pattern) {
     case "off":
-      return 0.04;
+      return 0.16;
     case "steady":
       return 1;
     case "audio":
-      return 0.18 + 0.82 * clamp01(audioLevel);
+      return 0.24 + 0.76 * clamp01(audioLevel);
     case "breathe": {
       const phase = (t % 4000) / 4000;
-      return 0.1 + 0.35 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
+      return 0.24 + 0.46 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
     }
     case "pulse": {
       const phase = (t % 1800) / 1800;
-      return 0.2 + 0.8 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
+      return 0.32 + 0.68 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
     }
     case "wave": {
       const count = Math.max(1, ledCount);
       const phase = ((t % 2400) / 2400 + ledIndex / count) % 1;
-      return 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
+      return 0.22 + 0.78 * (0.5 - 0.5 * Math.cos(phase * Math.PI * 2));
     }
     case "slow-blink": {
       const cycle = t % 2400;
-      return cycle < 600 ? 0.35 : 0.06;
+      return cycle < 600 ? 0.55 : 0.18;
     }
     case "fast-blink": {
       const cycle = t % 400;
-      return cycle < 200 ? 1 : 0.1;
+      return cycle < 200 ? 1 : 0.18;
     }
     case "error-blink": {
       const cycle = t % 700;
-      return cycle < 350 ? 1 : 0.08;
+      return cycle < 350 ? 1 : 0.18;
     }
   }
 }
@@ -474,6 +474,8 @@ export function mountDeviceFace(container: HTMLElement, options: DeviceFaceOptio
       dot.style.height = `${tokens.space["3"]}px`;
       dot.style.borderRadius = `${tokens.radius.full}px`;
       dot.style.display = "inline-block";
+      dot.style.boxSizing = "border-box";
+      dot.style.border = "1px solid rgba(255, 255, 255, 0.16)";
       ledStrip!.append(dot);
       return dot;
     });
@@ -736,6 +738,7 @@ export function mountDeviceFace(container: HTMLElement, options: DeviceFaceOptio
         : sampleLedBrightness(spec.pattern, elapsedMs, audioLevel, i, ledDots.length);
       dot.style.backgroundColor = spec.color;
       dot.style.opacity = b.toFixed(2);
+      dot.style.boxShadow = b >= 0.25 ? `0 0 ${Math.round(3 + b * 7)}px ${spec.color}` : "none";
       dot.dataset.brightness = b.toFixed(2);
     });
   };
