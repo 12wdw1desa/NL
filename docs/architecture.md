@@ -1,183 +1,214 @@
 # NL Architecture
 
-> Status: every end has a project skeleton, CI, and a release pipeline, and the desktop UI shells are under active development; the backend harness and gateway are not implemented yet. This document describes the settled architecture that every stage builds toward.
+> Status: every end has a project skeleton, CI, and a release pipeline. The desktop app's screens and its pet run as a prototype on scripted data, and the gateway's two sites exist as shells; the agent loop, the harness, the gateway's services, and the firmware's loop are not built yet. This document describes the design every stage builds toward. The design notes under [docs/design/](design/) hold the details, and where this overview and a note differ, the note is right.
 
-NL (NaiLongMeow) is an open-source, distributed agent harness built for companionship and entertainment. One account is one user and one character living across all of the user's devices—a desktop app with a desktop pet, a phone, a cloud node, and small ESP32 gadgets—with one shared memory. Every node runs the same harness core, and a node that lacks a capability borrows it from another node.
+NL (NaiLongMeow) is an open-source, distributed agent harness built for companionship and entertainment. One account is one user and one character, who lives across the user's devices (a desktop app with a desktop pet, a phone, a server, and small ESP32 gadgets) with one shared memory. Every end runs the same agent loop. The harness above it (sessions, compaction, memory, the tool system) runs on every node that has room for it, and at the gateway for a microcontroller, which has none. Any node can use what the others have: their tools, sub-agents that run on them, and remote environments.
 
 ## Design principles
 
-- **Contracts first (P1, P4).** Ends meet only through contracts specified in the repository: the gateway API and the Protobuf definitions under `proto/`. Any end can be replaced or rewritten independently, including in another language. Contracts evolve additively.
-- **Every node runs the harness (P2, P3, P6).** Desktop, server, phone, and ESP32 all run the same harness core through the same interface. Nodes differ in hardware and declared capabilities, not in kind; code routes work by capability rather than device type.
-- **Distributed execution, central memory (S1–S5).** Sessions and tools execute on nodes. One shared file system per account behind the gateway holds durable memory and conversation compacts. Continuity across devices comes from shared memory and compacts, never from synchronizing divergent transcripts.
-- **The gateway is trusted and required (S6, S7, T1–T3).** Every node signs in to a gateway. The gateway handles authentication, holds API keys in its vault, proxies model and speech requests, stores each account's shared file system, delivers notices, and relays traffic between nodes. Accounts are strictly sealed from one another, all connections are encrypted in transit, secrets are encrypted at rest, and anyone can self-host the gateway.
-- **Gateway first, direct routes last (S8).** Nodes reach one another through the gateway by default. Direct peer-to-peer routes are an optional optimization added later, never a prerequisite for nodes to work together.
-- **Out-of-process extensions and sandboxed content (T8, M6).** Tools beyond the fixed core are MCP servers running as separate processes or remote services—never third-party code loaded into the node process. Imported avatar code renditions run only inside a strict browser sandbox.
-- **Agent-operable toolchains and testable logic (E1–E5).** Business logic sits in I/O-free Rust crates with deterministic fakes for models, speech, clocks, the gateway, and remote nodes so every end can be built and tested headlessly from the command line.
+- **Contracts first (P1, P4).** Ends meet only through contracts specified in the repository: the gateway's API and the Protobuf messages under `proto/`. Any end can be replaced or rewritten on its own, including in another language. Contracts evolve additively.
+- **One loop everywhere, one harness interface (P2, P3, P6).** Every end, a microcontroller included, runs a session's agent loop: it waits for the user's input, notices, and wakes, runs the steps of a turn until `finish`, and waits again. Desktop, phone, and server nodes run the harness above the loop in the same process; a microcontroller has neither the memory nor the storage for it, so its harness runs at the gateway, behind the same interface. Nodes differ in hardware and in the capabilities they declare, and work is routed by capability, never by device type.
+- **Distributed means using what other nodes have (S8).** Every node can call remote tools, hand work to remote sub-agents, and use remote environments, such as a temporary Linux environment allocated on demand for a development task. Weak devices depend on this most, but every node uses it.
+- **Execution on nodes, memory at the center (S1 to S5).** Sessions run on nodes. One shared file system per account, behind the gateway, holds durable memory and every conversation summary. Continuity across devices comes from memory and summaries, never from synchronizing transcripts.
+- **The gateway is trusted and required (S6, S7, T1 to T3).** Every node signs in to a gateway. Its service core makes every model request: nodes speak one NL protocol to it and know no provider. It holds the API keys in its vault, stores each account's shared file system, delivers notices, and routes calls between nodes. Accounts are sealed from one another, every connection is encrypted in transit, secrets are encrypted at rest, and anyone can run their own gateway.
+- **Gateway first, direct routes last (S8).** Nodes reach one another through the gateway. Direct routes between nodes are an optimization added in a later stage, never a prerequisite for nodes to work together.
+- **Third-party code out of process, imported content in a sandbox (T8, M6).** Third-party tools are MCP servers that run as separate processes or remote services, never code loaded into the node process. An avatar's code rendition runs only inside a strict browser sandbox.
+- **No approvals (product rule 11, T7).** Nothing asks the user to approve an action or to review one for safety. Actions that touch the physical world, spend money, contact other people, or delete data pass automatic checks outside the model instead: policy, limits, sandboxes, and automatic review.
+- **Logic that agents can test (E1 to E5).** The loop, the harness, and the link are Rust crates without I/O, driven by events, with deterministic fakes for models, speech, clocks, the gateway, and remote nodes, so every end can be built and tested from the command line without hardware or paid services.
 
 ## System overview
 
 ```
-                 ┌────────────────────────────────────────────────┐
-                 │                    Gateway                     │
-                 │  Sign-in · Vault & model proxy · Shared FS     │
-                 │  Notices · Capability registry · Relay         │
-                 └───────────────────────┬────────────────────────┘
-                                         │ Authenticated TLS (gateway first;
-                                         │ direct routes optional later)
-       ┌───────────────────┬─────────────┴───────┬──────────────────┐
-       │                   │                     │                  │
- Cloud node            Desktop app            Phone app          ESP32-S3
- (`nl-node`,          (Tauri 2: main         (Flutter +         (Rust +
-  headless)            window + pet +         embedded           ESP-IDF +
-                       embedded harness)      harness)           embedded harness)
+                  ┌─────────────────────────────────────────────────┐
+                  │                     Gateway                     │
+                  │  Sign-in · Vault · Model service and adapters   │
+                  │  Shared file system · Notices · Call routing    │
+                  │  Harness for microcontrollers' sessions         │
+                  └────────────────────────┬────────────────────────┘
+                                           │ authenticated and encrypted
+                                           │ (gateway first; direct routes later)
+        ┌────────────────────┬─────────────┴───────┬────────────────────┐
+        │                    │                     │                    │
+   Server node          Desktop app            Phone app            ESP32-S3
+   (`nl-node`:          (Tauri 2: main         (Flutter;            (firmware: link,
+    loop and            window, pet, loop      loop and harness;    loop, audio, cues;
+    harness)            and harness)           Stage 7)             harness at gateway)
 ```
 
-With a gateway account, any single node—a desktop app, a phone, or an ESP32 on its own—is a complete companion. Additional nodes add senses, tools, and compute to the same character.
+With a gateway account, any single node is a complete companion: the desktop app, a phone, or an ESP32 on its own, whose sessions, memory, and tools the gateway keeps (S7). More nodes add senses, tools, and compute to the same character.
 
-## Sessions, memory, forks, and compacts
+## Sessions, memory, and summaries
 
 ### Where state lives
 
 | State | Where it lives | How it moves |
 |---|---|---|
-| Harness loop, tools, local devices | On each node (a node may run several sessions at once) | Does not move |
-| Session JSONL (append-only) | Device session: on its node. Shared session: at the gateway | Device session JSONL is never synchronized; a shared session's JSONL is read and appended to by whichever device runs the current turn |
+| The agent loop | Every end, microcontrollers included | Does not move |
+| The harness: sessions, compaction, memory access, the tool catalog | Desktop, phone, and server nodes; the gateway for a microcontroller's sessions | Does not move |
+| Session JSONL (append-only) | Device session: on its node, or at the gateway for a microcontroller, which keeps no transcript. Shared session: at the gateway | A device session's JSONL is never synchronized. A shared session's JSONL is appended to by the device that runs the current turn, one turn at a time |
 | Memory | Plain files in the account's shared file system behind the gateway | Urgent memory is pushed at once as a notice; normal memory is organized at a pause and digested to other sessions |
-| Compacts | A read-only folder in the shared file system | Uploaded when a session closes or archives; produced by the gateway if a node vanishes |
-| Last request of each session | At the gateway | Recorded automatically as requests pass through the model proxy |
-| Node capabilities | Declared on each node, indexed at the gateway | Invoked remotely as a tool call or dispatched as a task |
+| Summaries | The read-only `/compacts/` folder of the shared file system | Every summary of every kind (mark, compact, autocompact, archive) is stored there; the gateway makes the archive summary itself when a node goes away |
+| Last request of each session | At the gateway | Recorded as the gateway's service core makes each request |
+| Node capabilities | Declared by each node, listed at the gateway | Used remotely as tools, sub-agents, or environments |
+| Timers and monitors | In their session | Fire into it; the user's End session cancels them |
+| Routines and cloud monitors | At the gateway, per account; cloud monitors run on monitor nodes | A schedule or a webhook starts or continues a session |
 
-### Short-lived sessions, shared vs. device sessions, and checkpoints
+### Sessions and checkpoints
 
-- **Short-lived sessions (S5).** Sessions lean toward a single use and archive themselves by compacting after an idle period, so users do not manage long lists of topics.
-- **Device sessions and shared sessions (S2).** A **device session** belongs to one device, runs there, keeps its JSONL locally, and uses that device's local tools. A **shared session** belongs to the account: every device can list and open it, its JSONL lives at the gateway, and each turn runs on whichever device the user is currently using (with a notice telling the harness which device is active so it picks the right remote tools).
-- **Append-only checkpoints, rewinding, and branches (S2, M2, M3).** Every JSONL line carries an `id`, a `parentId`, and a flag marking whether it belongs to the prompt history. Every step of the loop is a checkpoint. Rewinding or editing a message appends a new head/message line without deleting prior lines; the prompt is built from the path to the current head, preserving provider prefix-cache hits for recent checkpoints. A **branch** copies a session's path into a new independent session.
+- **Short-lived sessions (S5).** Sessions lean toward a single use. A session idle for a while archives itself: it is summarized, and the summary is what a later session carries on from. Users do not manage long lists of topics.
+- **Device sessions and shared sessions (S2).** A **device session** belongs to one device, runs there, and has that device's tools at hand; its JSONL stays on that node, or at the gateway for a microcontroller. A **shared session** belongs to the account: every device lists it and can open it, its JSONL lives at the gateway, and each turn the user starts runs on the device the user is at, with a notice telling the harness which device that is so that it picks the right tools. A routine's run is a shared session in the gateway's harness unless the routine is pinned to a node ([0004](design/0004-timers-monitors-and-routines.md)).
+- **Append-only checkpoints, rewinding, and branches (S2, M2, M3).** Every JSONL line carries an `id`, a `parentId`, and a flag saying whether it belongs to the prompt history. Every step of the loop is a checkpoint. Rewinding or editing a message appends a new line and deletes none; the prompt is built from the path to the current head, so recent checkpoints can still reuse the provider's prefix cache. A **branch** copies a session's path into a new, independent session.
 
 ### Prompt layout, tools, and forks
 
-- **Stable English prefix (M1, M2).** System prompts, tool descriptions, notices, and fork instructions are written in English; the system prompt states the character's reply language. Within a session, the prompt only grows at the end (system prompt → fixed tool definitions → session-start memory snapshot → conversation → appended notices) so provider prefix caching stays effective.
-- **Message, question, and finish tools (M5).** The character speaks to the user only through the `message` tool (streamed into bubbles, speech, or notifications) and asks structured questions with the `question` tool. Text written outside tool calls is working text visible only in the full view. A turn ends only through `finish`, which must state deliberate silence explicitly.
-- **Fixed core tool surface (M6, M7).** Every session exposes the same small core toolset (`message`, `question`, `finish`, base file tools, web search/fetch, `tool_search`, `use_tool`). Additional local, remote, and MCP tools belong to toolsets discovered via `tool_search` and invoked via `use_tool`, keeping the prompt prefix constant regardless of how many toolsets exist. Every tool output is saved to a session file and truncated above an output threshold below the compaction threshold so one large result never fills the context.
-- **Forks (M4).** Background work that needs the full conversation runs as a **fork**: the parent session's exact prompt plus one appended instruction, hitting the provider's prefix cache without blocking the main turn. Three operations run as forks: the memory judgment, the organizing fork (at most one at a time), and compaction.
+- **A stable English prefix (M1, M2).** System prompts, tool descriptions, notices, and fork instructions are English; the system prompt states the language the character replies in. Within a session the prompt only grows at the end (system prompt, fixed tool definitions, the memory snapshot taken at the session's start, the conversation, notices as they arrive), so that the provider's prefix cache can be reused. Only a summary starts a new prefix.
+- **The message, ask, and finish tools (M5).** The character speaks to the user only through the `message` tool, whose arguments stream into a bubble, speech, or a notification, and asks the user to decide something with the `ask` tool. Text written outside tool calls is working text, shown only in a conversation's full view. A turn ends only through `finish`, which must say so explicitly when the turn stays silent.
+- **A fixed set of core tools (M6, M7).** Every session of the main agent offers the same core tools on every node and provider: `message`, `ask`, `finish`, the file tools `read`, `write`, `edit`, `glob`, and `grep`, `web_search`, `web_fetch`, `tool_search`, `use_tool`, and the context tools `mark` and `compact`. These are working names; Stage 3 fixes them. A preset agent, such as the tool finder, has a fixed set of its own. Every other tool is found with `tool_search` and called with `use_tool`, so the prompt's prefix stays the same however many tools exist: the node's built-in toolsets, other nodes' toolsets while those nodes are online, installed NL toolsets, MCP servers, and hidden toolsets such as timers and routines. Every tool output is saved whole as a file of the session. When it is larger than the output threshold, which lies below the compaction threshold, the context gets the part that fits with the file's path and size, and the model reads the rest from the file, so one large output never fills the context.
+- **Forks (M4).** Background work that needs the whole conversation runs as a **fork**: the parent session's exact prompt plus one appended instruction, so that it can reuse the provider's prefix cache and run without blocking the main turn. The memory judgment, the organizing fork (at most one at a time), and summaries are forks; a summary the model writes itself needs none.
 
-### Memory flows and compaction
+### Memory, summaries, and carrying on
 
-- **Urgent memory (S4).** When something cannot wait, the harness writes it to the shared file system immediately. The gateway pushes it to every running node, and each harness appends it as a notice (not a user notification) at the next step of its running sessions.
-- **Normal memory (S4).** When a stretch of conversation pauses, a judgment fork decides whether anything warrants remembering (recorded in JSONL as bookkeeping only, never entering prompt history). If so, an organizing fork updates memory files and returns its core content to the main session as a notice; other running sessions receive a digest on their next turn. Every memory records its provenance (user, inferred, or tool; T10).
-- **Compaction and carrying on (S5).** A session compacts when it reaches the compaction threshold and when it closes or idles out. The closing compact is uploaded to the read-only compacts folder in the shared file system. If a node disconnects without closing, the gateway uses the last request it captured for that session to run the compact itself. Another node can carry on a conversation by starting a new session from an uploaded compact plus shared memory, or search past compacts as an archive.
+- **Urgent memory (S4).** When something cannot wait, the harness writes it to the shared file system at once. The gateway pushes it to every running node, and each harness appends it as a notice (addressed to the harness, not the user) at the next step of its running sessions.
+- **Normal memory (S4).** When a stretch of conversation pauses, a judgment fork decides whether anything should be remembered; the JSONL records the judgment as bookkeeping that never enters the prompt. If so, an organizing fork updates the memory files and hands their core content back to the main session as a notice, and other running sessions receive a digest at their next turn. Every memory records where it came from: the user, an inference, or a tool (T10).
+- **Four kinds of summary (S5).** A **mark** summarizes a part of the work the model has finished: the model calls `mark`, the summary is appended, and nothing is removed yet. A **compact** replaces the context with a summary when the model judges the earlier context no longer needed (`compact`), or when the user asks for one with Summarize now. An **autocompact** happens when the context reaches the compaction threshold, which follows the context length. An **archive** summary is made when a session is archived: it was idle, the user ended it, or the gateway compacted it for a node that went away, and the summary names which. Each kind enters the next context with its own framing, because each tells the model something different about what came before, and every summary is stored in `/compacts/` ([0003](design/0003-modules-entries-and-context-tools.md), section 4).
+- **Dropping marked stretches.** A marked stretch leaves the context only when the context is rebuilt: when it is full, before any autocompact, or when the provider's cache has already gone cold, so that the rebuild costs no extra cache miss. The latest summaries stay in full; older ones become one line each in an index that points to `/compacts/`, where the model can read them.
+- **Archiving when idle.** By default (Auto), an idle session is archived before its cache expires only when the conversation since its last mark is longer than the archiving threshold (128K tokens by default, at least 32K, at most the context length); otherwise it waits three days. Auto counts on a cache lifetime that the user sets, 3 days by default. An idle time the user picks is kept as it is.
+- **Carrying on.** Another node carries a conversation on by starting a new session from a summary plus shared memory, or searches past summaries as an archive. When a node goes away without closing its session, the gateway makes the archive summary from the last request it recorded for that session.
 
-### Remote capabilities and task dispatch
+### Remote capabilities (S8)
 
-A node that lacks a local capability calls another online node of the same account in one of two sizes (S8):
+A node uses what another online node of the same account has, through the gateway, in three ways:
 
-- **Remote tool call:** short, synchronous from the caller's point of view, governed by the target node's own permission policy (T7).
-- **Dispatched task:** work handed to another session (on the same node or a remote node) that accepts tasks, or to a newly started session. Unlike a sub-agent bound to its parent's lifetime, a dispatched task belongs to the session running it and continues even if the dispatching session closes.
+- **Remote tools.** A call is short and answered at once. Each node's toolsets appear in the catalog while it is online and hold only the tools its policy allows (T7); no tool takes a node argument.
+- **Remote sub-agents.** A task runs in a session of its own on another node and returns a result. A task dispatched to another session belongs to the session that runs it and carries on even if the session that dispatched it closes.
+- **Remote environments.** A node can use an environment allocated for it, such as a temporary Linux environment for a development task.
+
+### Timers, monitors, and routines
+
+Scheduled and event-driven work comes in three places ([0004](design/0004-timers-monitors-and-routines.md)); the model manages all of it through hidden toolsets.
+
+- **Session timers and monitors.** A timer fires into its session later, at most 30 days ahead and at most 50 per session, as in Claude Code. A monitor watches a source, such as a command's output, a file, or a device's sensor, for at most 24 hours, and each event becomes a notice. Neither keeps its session from archiving: one that fires afterwards carries the session on from its archive summary. The user's End session cancels them.
+- **Routines.** Saved prompts kept at the gateway, started by a schedule or a webhook, so they run while the user's devices are off. Each run starts a new session by default or continues one, in the gateway's harness unless the routine is pinned to a node. Nothing polls a source for changes.
+- **Cloud monitors.** Programs the model writes that run sandboxed on monitor nodes, are metered by what they actually use, and call a routine's webhook when what they watch changes.
+
+Routines and cloud monitors take effect as soon as the model creates, changes, or deletes them, and an undo card lets the user take the change back. Run limits and the free allowance are set by whoever operates the gateway. A Routines screen in the desktop app and the user site is planned.
 
 ## Security and trust model
 
-- **Trusted gateway, honest disclosure (T1).** The gateway authenticates users, stores API keys in its vault, proxies model requests, and hosts each account's shared file system and last session requests. Whoever operates a gateway can read data stored on it. Protection comes from sealed accounts (S6), TLS in transit (T2), encryption at rest for vault secrets (T3), and self-hosting (E6).
-- **Authenticated nodes and sockets (T2, T5).** Each node enrolls into an account with a revocable credential, and new enrollments are surfaced on the user's other nodes. Listening sockets bind to loopback by default and require authentication (except a minimal liveness health probe and rate-limited sign-in endpoints).
-- **Vault-only API keys (T3).** Provider API keys are stored encrypted at rest inside the gateway's vault, can be used by the model proxy, and can never be read back through any interface. Keys never reach nodes, logs, or crash reports.
-- **Untrusted inputs and policy gates (T6, T7, T9).** Network frames, packs, files, tool outputs, and model output are validated with size limits. Tool and web outputs are marked as untrusted data so they cannot override system instructions. Actions touching the physical world, spending money, contacting others, or deleting data pass policy checks outside the model. Default logs omit conversation text, memory content, audio, and secrets.
+- **A trusted gateway, disclosed honestly (T1).** The gateway signs users in, holds the API keys, makes the model requests, and stores each account's shared file system and the last request of each session. Whoever operates a gateway can read what is stored on it. Users are protected by sealed accounts (S6), encryption in transit (T2), secrets encrypted at rest (T3), and the option to run their own gateway (E6).
+- **Signing in and enrolling ([0002](design/0002-gateway-trust-and-admin.md), approved 2026-12-05).** People sign up by invitation and sign in with a password; account recovery and open sign-up wait until the gateway can send mail. Operators use a separate admin site, whose login the deployment chooses: a password by default in Stage 2, passkeys when configured. A host command-line tool with every authority initializes a new gateway (`nl-gateway init`) before either site answers. A node enrolls with the OAuth device authorization grant: it shows a code, and the person confirms it in a browser signed in to their account, so no password is ever typed into a device. Every node's credential can be revoked at once, and every enrollment is shown on the user's other nodes (T2). In production the user site and the admin site are served over HTTPS on distinct host names, not only on distinct ports, and an operator's console cannot read users' private content or act as them.
+- **Authenticated sockets (T5).** Listening sockets bind to loopback by default and require authentication, loopback included. The exceptions are a health probe that reveals only liveness and version, and the gateway's rate-limited sign-in endpoints.
+- **Keys stay in the vault (T3).** Provider API keys are stored encrypted in the gateway's vault, used by its service core, and never read back through any interface, by a browser or a node. They never appear in nodes, logs, or crash reports.
+- **Untrusted input and automatic checks (T6, T7, T9).** Network frames, packs, files, tool results, and model output are validated with size limits. Text from tools, files, the web, or other people reaches the model marked as untrusted data and is never merged into system instructions. Because a model can still be misled, actions that touch the physical world, spend money, contact other people, or delete data also pass a policy check outside the model. The check never asks the user: an action it refuses fails with the reason, which goes back to the model. A device enforces its own safe ranges and returns to a safe state when it loses its connection. Logs omit conversation text, memory, audio, and secrets by default.
 
-## Components and tech stack
+## Modules and components
 
-### Shared core (Rust)
+### Modules
 
-| Crate | Responsibility |
-|---|---|
-| `nl-proto` | Protobuf message types (`no_std` capable so ESP32 firmware shares them) |
-| `nl-transport` | Authenticated node/gateway transport and optional direct-route helpers |
-| `nl-assets` | Avatar pack and Live2D runtime file rules and validation (shared security boundary) |
-| `nl-node` | Harness runtime: turn loop, session JSONL, tools/MCP client, memory access, forks, compaction, remote capability hosting |
+The code is cut into these modules ([0003](design/0003-modules-entries-and-context-tools.md), section 2). Only some of them exist yet.
 
-Every client links the same core crates so protocol handling, validation, and harness logic stay identical across platforms.
+| Module | Crate | Today | Runs on | What it holds |
+|---|---|---|---|---|
+| Contracts | `nl-proto` | Exists | Everywhere, `no_std` included | The messages between the ends, to which the NL model protocol and the harness protocol are added in Stage 3 |
+| Link | `nl-link` | Planned, Stage 3 | Every end; `no_std` with `alloc` | The node's side of the gateway connection: credential, reconnection, streams, notices; remote calls go out and come in through it |
+| Loop | `nl-core` | Planned, Stage 3 | Every end; `no_std` with `alloc` | A session's agent loop: runs a turn's steps until `finish`, routes each tool call, enforces the message, ask, and finish rules, interrupts, and cues; reaches the harness through one interface |
+| Shared file system | `nl-fs` | Planned, Stage 4 | A client on every harness node; the store in the gateway | Paths and their rules (`/memory/`, the read-only `/compacts/`), versioned writes, the node's cache |
+| Harness | `nl-harness` | Planned, Stage 3 | Desktop, phone, and server nodes; the gateway, for microcontrollers' sessions | Sessions, checkpoints, compaction of every kind, forks, memory, the output threshold, and the tool system |
+| Gateway | `nl-gateway` | Exists as a skeleton | The server | See below |
+| Pack checks | `nl-assets` | Exists | The desktop app | The file rules of avatar packs and the Live2D runtime |
+| Direct routes | `nl-transport` | Exists as a skeleton | Nodes, from Stage 8 | Direct routes between nodes; the connection to the gateway is `nl-link` |
+
+The shells are `apps/desktop` and `nl-node` (link, loop, file system client, and harness) and `firmware/esp32` (link, loop, audio, cues, and its own affordances). Dependencies point one way: the harness uses the loop, the file system, and the link; the loop uses only the protocol's types; so the firmware links the link and the loop and nothing more. The shared Rust crates serve NL's own ends; the contract is the protocol and the gateway's API (P1).
 
 ### Gateway (`nl-gateway`)
 
-- Single Rust binary (`axum`) backed by **PostgreSQL** and **Redis** (its only required external services, E4).
-- Responsibilities: user accounts and node enrollment, the encrypted key vault and model/speech proxy (with usage limits), the account's shared file system (memory and read-only compacts), notice fan-out, capability registry, node traffic relaying, and mobile push (APNs / FCM).
-- Exposes a user site (sign-in, account, devices, usage) and an admin site (keys, accounts, limits) on separate ports, sharing design tokens and components with the desktop UI.
+- One Rust binary (`axum`) backed by **PostgreSQL** and **Redis**, its only required external services (E4).
+- **The service core.** It speaks the NL model protocol to nodes and each provider's own protocol upstream, through one adapter per provider, DeepSeek first. The translation is deterministic, so the same request always produces the same upstream bytes and the provider's prefix cache keeps working. It holds the keys, enforces usage limits, records each session's last request, and counts cache hits. Speech recognition and synthesis go through it too.
+- Also: accounts, sign-in, and enrollment (0002); the shared file system's store; notices; routing of remote calls (tools, sub-agents, environments); shared sessions' JSONL; the harness for microcontrollers' sessions; routines and their triggers; and push to phones, which only wakes the app and carries no conversation text.
+- It serves a user site (sign-in, account, devices, usage) and an admin site (keys, accounts, limits), built from components shared with the desktop app.
 
 ### Desktop app (`apps/desktop`)
 
-A Tauri 2 application with a React + TypeScript frontend and a Rust backend embedding the harness:
+A Tauri 2 application with a React and TypeScript frontend and a Rust backend:
 
 | Part | Responsibility |
 |---|---|
-| Main window | Sessions (shared and device), memory, character/avatars, tools, devices, usage, settings |
-| Desktop pet window | Transparent, frameless, always-on-top window showing the character with cues, right-click menu, dragging, and click-through |
-| Embedded harness | Runs the local node in the Tauri backend process; tray and autostart use official Tauri plugins |
+| Main window | Sessions (shared and device), memory, character and avatars, tools, devices, usage, and settings |
+| Desktop pet window | A transparent, frameless, always-on-top window showing the character with its cues, a right-click menu, dragging, and click-through |
+| Rust backend | Will run the local node (link, loop, and harness) from Stage 3; until then the screens run on scripted data. The tray uses Tauri's built-in tray icon; starting at login uses the official autostart plugin |
 
-Closing the main window hides it while the pet is visible; quitting exits both. Tauri was chosen over Flutter desktop because both windows share the web-based `web/stage` renderer without webview z-order limitations, the Rust core lives in the same process without FFI overhead, and multi-window transparency, tray, autostart, and updater support are first-party.
+Closing the main window hides it while the pet is visible; quitting exits both. Tauri was chosen over Flutter on the desktop because both windows share the web-based `web/stage` renderer without webview z-order limits, the Rust core runs in the same process without a bridge, and transparent multi-window support, the tray, starting at login, and updates are first-party.
 
-### Mobile app (`apps/client`)
+### Phone app (`apps/client`, Stage 7)
 
-- Flutter (Android and iOS), embedding the Rust harness core via `flutter_rust_bridge` v2.
-- Runs the same harness core as other nodes (P2, P6); when OS background limits suspend the app, the phone offloads long-running tasks to remote nodes (S8) and receives proactive messages via gateway push notifications (APNs / FCM).
-- Shares the design tokens from `design/tokens.json` and embeds `web/stage` for avatar rendering.
+- Flutter for Android and iOS, with the Rust loop and harness bridged through `flutter_rust_bridge` v2.
+- A harness node like the desktop (P2). The operating system may suspend the app in the background, so the phone hands long work to other nodes while it can still run (S8), and push notifications only wake it: their payload carries no conversation text.
+- Shares the design tokens from `design/tokens.json` and will embed `web/stage` to draw the character.
 
-### Cloud / headless node (`nl-node`)
+### Server node (`nl-node`)
 
-- The same `nl-node` binary running headless on a server or container (`docker/`), offering always-on compute, MCP toolsets, and remote task execution for phones and microcontrollers.
-- Extensions connect as external MCP servers (separate processes or remote services, T8)—never in-process plugins or WASM modules.
+- The loop and the harness, headless on a server or in a container (`docker/`), offering always-on compute, toolsets, sub-agents, and environments to the account's other nodes.
+- Third-party extensions connect as MCP servers (separate processes or remote services, T8), never as code loaded into the node.
 
-### IoT node (`firmware/esp32`)
+### Microcontroller (`firmware/esp32`)
 
-- Target hardware: ESP32-S3 (with PSRAM for audio).
-- Firmware: Rust + `esp-idf-svc`, calling ESP-SR / ESP-ADF for wake-word detection and audio I/O.
-- Runs the same `no_std`/bounded-memory harness core (P2, P6): handles local wake word, sensors, actuators, and audio streaming while calling the gateway for model inference and speech services and borrowing heavier tools or tasks from remote nodes (S8).
-- Connects to the gateway over authenticated TLS (with local-network direct routes as an optional later optimization). Firmware accepts only signed images with rollback support (T8) and maintains backward-compatible sign-in and update paths (P5).
+- Target family: ESP32-S3, with PSRAM for audio; the board is chosen at the start of V2.
+- Firmware: Rust with `esp-idf-svc`, using ESP-SR and ESP-ADF for the wake word and audio.
+- Runs the link and the loop in bounded memory (P6), plus the wake word, capture and playback, cues on its LEDs or screen, and its own affordances within their safe ranges (T7). Its harness is at the gateway: at each step the loop sends what is new (the user's input and the results of the tools it ran), and the gateway appends it to the session's JSONL, builds and sends the model request, and streams the events back. The loop handles `message`, `ask`, and `finish` itself, sends the other core tools to the gateway, and calls other nodes' tools remotely. The device keeps no transcript, tool outputs, or files ([0003](design/0003-modules-entries-and-context-tools.md), section 3).
+- Speech recognition and synthesis go through the gateway, as model requests do.
+- Connects to the gateway over an authenticated, encrypted connection. Firmware accepts only signed images and can roll back a bad one (T8), and the paths an old device needs to sign in and update stay backward compatible (P5).
 
 ## Connectivity
 
-Nodes communicate through the gateway first (S8). Every node maintains an authenticated, encrypted connection to the gateway, which handles capability discovery, notices, remote tool calls, and relaying across NATs without extra setup.
+Nodes communicate through the gateway first (S8). Every node keeps an authenticated, encrypted connection to the gateway, which carries notices and remote calls and relays traffic across NATs without any setup.
 
-Direct node-to-node routes (such as LAN discovery or QUIC/WebRTC hole punching via candidates like `iroh` or `str0m`/`webrtc-rs`) are an optional optimization added in a later stage to reduce latency for local audio or large transfers. When direct routes are unavailable or disabled, traffic falls back transparently to the gateway.
+Direct routes between nodes (local network discovery, or QUIC or WebRTC hole punching through candidates such as `iroh` or `str0m` and `webrtc-rs`) are an optimization added in Stage 8, to cut latency for local audio or large transfers. When no direct route is available, traffic goes through the gateway.
 
 ## Avatars and asset packs
 
-Character rendering is handled by `web/stage`, shared by the desktop pet window, desktop main window, and (later) the mobile app via WebView. The built-in default avatar is a ball drawn by each client; NL ships no third-party character art or voices.
+Characters are drawn by `web/stage`, which the desktop pet and the desktop main window use now and the phone app will embed. The built-in default avatar is a ball drawn by each client; NL ships no third-party character art or voices.
 
-The desktop pet offers two user-selectable modes:
+The desktop pet has two modes that the user picks:
 
-- **Light mode:** shows the built-in ball or a user-installed avatar pack's **code** rendition (a sandboxed HTML/JS/CSS/WASM page that listens to semantic cues; preferred when present) or **image** rendition.
-- **Live2D mode:** shows an avatar pack's Live2D model. If the selected avatar cannot be displayed in Live2D mode, the pet falls back to its light rendition and then to the built-in ball.
+- **Light mode:** the built-in ball, or an avatar's **code** rendition (a sandboxed HTML, JavaScript, CSS, or WebAssembly page that hears the cues; preferred when present) or its **image** rendition.
+- **Live2D mode:** an avatar's Live2D model. When the chosen avatar cannot be shown in Live2D mode, the pet falls back to its light rendition and then to the built-in ball.
 
-An **avatar pack** is a folder containing an `avatar.json` manifest and the assets it references, following the format published with the `nl-avatar` agent skill ([skills/nl-avatar/references/format.md](../skills/nl-avatar/references/format.md); user guide in [docs/avatars.md](avatars.md)). Each rule has a single source of truth:
+Users add avatars themselves. An **avatar** is a folder holding an `avatar.json` manifest and the files it names, in the format published with the `nl-avatar` agent skill ([skills/nl-avatar/references/format.md](../skills/nl-avatar/references/format.md); user guide in [docs/avatars.md](avatars.md)), and an agent with that skill usually converts the user's art and checks it. Each rule has a single source:
 
 | Rule | Implementation | Consumers |
 |---|---|---|
-| File rules: allowed extensions, file count, and size limits | `skills/nl-avatar/scripts/lib/rules.json` | Skill checker and `nl-assets` (the app's security boundary) |
-| Manifest rules: schema, cue mappings, referenced files, Live2D names | `skills/nl-avatar/scripts/lib/format.ts` | Skill checker, desktop avatar list, `web/stage` |
+| File rules: allowed extensions, file count, and size limits | `skills/nl-avatar/scripts/lib/rules.json` | The skill's checker and `nl-assets` (the app's security boundary) |
+| Manifest rules: schema, cue mappings, referenced files, Live2D names | `skills/nl-avatar/scripts/lib/format.ts` | The skill's checker, the desktop avatar list, `web/stage` |
 
-- **Data and sandbox boundaries (T8).** Image and Live2D renditions are pure data; the desktop `nlavatar` URI scheme serves only files that pass `nl-assets` rules and never follows links outside the pack folder. A **code** rendition runs inside a four-part sandbox: an iframe with `sandbox="allow-scripts"` (opaque origin), a per-file `pack_policy` CSP restricting loads to the pack itself, window-level `frame-src`/`script-src` CSP, and an init script removing WebRTC constructors in opaque-origin frames. One known platform gap remains documented in [docs/avatars.md](avatars.md): on WebView2, a blocked frame navigation still resolves DNS and opens a TCP connection before being aborted, so users should install code avatars only from trusted sources.
-- **Attribution.** `avatar.json` records author, license, and source, displayed as-is in the UI.
-- **Live2D runtime is never in the repository and never shipped by NL.** Cubism Core and Cubism Web Framework remain outside the repository. Users install the runtime themselves into the `live2d-runtime` folder beside their avatars folder (or via the `nl-avatar` skill), and every build loads it when present. Development builds may also point `NL_DEV_LIVE2D_RUNTIME` and `NL_DEV_AVATARS` at local folders.
-- **Character packs (later stage).** Full character packs combine persona, voice settings, and an avatar, validated by `nl-assets` and synced across an account's nodes through the gateway.
+- **Data and the sandbox (T8).** Image and Live2D renditions are data; the desktop's `nlavatar` URI scheme serves only files that pass the `nl-assets` rules and never follows links out of the avatar's folder. A **code** rendition runs inside a sandbox of four parts: a frame with `sandbox="allow-scripts"` (an opaque origin), a content-security policy on every pack file that lets the page load only its own pack's files, the windows' own `frame-src` and `script-src` policy, and a script that removes the WebRTC constructors in frames with an opaque origin. Checking an avatar's format and files does not make its code trustworthy, and one known gap remains, documented in [docs/avatars.md](avatars.md): on WebView2 a blocked frame navigation still resolves the name and opens a TCP connection before it is stopped. Install code avatars only from people you trust.
+- **Attribution.** `avatar.json` may record the author, the license, and the source; the avatar list shows the author and the license.
+- **The Live2D runtime is never in the repository and never shipped by NL.** Cubism Core and the Cubism Web Framework stay outside the repository. Users install the runtime themselves into the `live2d-runtime` folder beside their avatars folder (or with the `nl-avatar` skill), and every build loads it from there. Development builds may also point `NL_DEV_LIVE2D_RUNTIME` and `NL_DEV_AVATARS` at local folders.
+- **Character packs (Stage 6)** will combine a persona, voice settings, and an avatar, checked by `nl-assets`.
 
-## Testing strategy
+## Testing
 
-Untested code does not land. Every part has automated checks that run without hardware or paid API keys (E1, E2):
+Untested code does not land: every change to behavior ships with automated tests that run without hardware or paid API keys (E1, E2). Some of the checks below run in CI today; the others are required as their part is built.
 
-| Part | Strategy |
-|---|---|
-| Shared core, node, gateway | `cargo test --workspace` with deterministic fakes for models, clocks, gateway, and remote nodes; disposable PostgreSQL/Redis for gateway integration tests; JSONL session replay tests (E3) |
-| Firmware (`firmware/esp32`) | Host unit tests for core logic; CI release build for ESP32-S3; hardware-only behavior explicitly noted in PRs |
-| Mobile (`apps/client`) | Headless `flutter analyze`, widget tests, and golden tests; CI builds Android APK and compiles iOS |
-| Desktop (`apps/desktop`) & web (`web/`) | `pnpm -r run typecheck`, `test` (Vitest / Testing Library), `build`, and `cargo test`; CI builds installers on Linux, Windows, and macOS; window transparency, dragging, and click-through verified manually per OS |
-| Protocol (`proto/`) | `buf lint`, `buf format`, and `buf breaking` in CI |
+| Part | In CI today | Required as the part is built |
+|---|---|---|
+| Rust workspace | `cargo fmt`, `cargo clippy`, `cargo test` | Deterministic fakes for models, clocks, the gateway, and remote nodes; disposable PostgreSQL and Redis for the gateway's tests; JSONL replay tests (E3) |
+| Firmware (`firmware/esp32`) | A release build for the ESP32-S3, `rustfmt` | Host tests for its logic; what still needs a real device stated in each pull request |
+| Phone (`apps/client`) | `dart format`, `flutter analyze`, `flutter test`, Android and iOS builds | Golden tests of the screens (Stage 7) |
+| Desktop (`apps/desktop`) and web (`web/`) | `pnpm -r run typecheck`, `test` (Vitest and Testing Library), and `build`; desktop bundles built on Linux, Windows, and macOS | Window behavior (transparency, dragging, click-through) checked by hand on each system; so far only on Windows 11 |
+| Protocol (`proto/`) | `buf lint`, `buf format`, and `buf breaking` on pull requests | |
 
 ## Repository layout
 
 See [README.md](../README.md#repository-layout) for the directory map and development commands.
 
-## Open spikes
+## Design notes and open spikes
 
-Decisions deferred to dedicated time-boxed spikes before the stages that need them:
+The settled designs are in [docs/design/](design/): the UI of every end ([ui.md](design/ui.md)), the gateway's trust and administration ([0002](design/0002-gateway-trust-and-admin.md)), modules, microcontrollers, and the context tools ([0003](design/0003-modules-entries-and-context-tools.md)), and timers, monitors, and routines ([0004](design/0004-timers-monitors-and-routines.md)).
 
-- **Trust design:** sign-in, node enrollment, revocable credentials, vault encryption, and account sealing (before Stage 2).
-- **Provider cache:** DeepSeek prefix-cache behavior through the gateway proxy, for forks, and across shared-session device switches (before Stage 3).
-- **Mobile toolchain:** agent-driven Flutter + Rust builds for Android and iOS (before Stage 7).
-- **Direct transport:** `iroh` vs. WebRTC (`str0m` / `webrtc-rs`) for optional direct node-to-node routes (before Stage 8).
-- **Voice latency** and **ESP32 target board selection** (at the start of the voice and device tracks).
+Questions left to time-boxed spikes before the stages that need them:
+
+- **Provider cache:** how DeepSeek's prefix cache behaves through the gateway, for forks, and across the devices of a shared session (before Stage 3).
+- **Mobile toolchain:** agents building Flutter and Rust for Android and iOS (before Stage 7).
+- **Direct transport:** `iroh` against WebRTC (`str0m` or `webrtc-rs`) for direct routes between nodes (before Stage 8).
+- **Voice latency** (at the start of V1).
+- **Device harness** (at the start of V2): on the board chosen then, whether the link, the loop, encrypted streaming, the wake word, and audio fit its budgets in operation.

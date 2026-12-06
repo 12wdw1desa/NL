@@ -51,7 +51,7 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 
 **Exit:**
 - [ ] main contains the scaffold, the community docs, and the direction, with `CI OK` green.
-- [ ] docs/architecture.md and the READMEs agree with the invariants.
+- [x] docs/architecture.md and the READMEs agree with the invariants (NaiLongMeow/NL#14, 2026-12-06).
 
 ### Stage 1: Design (the UI of every end)
 
@@ -219,7 +219,7 @@ This stage depends only on Stage 3. It can run beside Stages 4 and 5.
 
 **Build:**
 - The transport chosen by the spike "transport", and the gateway's rendezvous role.
-- The ladder in docs/architecture.md, one rung at a time: LAN, public address, port mapping, hole punching. The gateway stays as the last rung.
+- The ladder of direct routes, one rung at a time: LAN, public address, port mapping, hole punching. The gateway stays as the last rung.
 
 **Exit:**
 - [ ] Tests in a simulated NAT environment cover every rung, and each failure falls through to the next rung and finally to the gateway.
