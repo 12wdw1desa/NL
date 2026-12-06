@@ -68,6 +68,8 @@ export const DEVICE_COLORS = {
   error: themes.sea.light.color.danger.fill,
   screenBg: themes.sea.dark.color.surface.app,
   bezel: themes.sea.dark.color.surface.raised,
+  ledSocketBg: themes.sea.dark.color.surface.sunken,
+  ledSocketBorder: themes.sea.dark.color.line.strong,
 } as const;
 
 /** Minimum WCAG contrast ratio for an accent against the small screen background. */
@@ -137,7 +139,7 @@ const STATE_LABELS: Record<DeviceLocale, Record<DeviceState, string>> = {
     working: "working",
     speaking: "speaking",
     question: "question",
-    device: "device",
+    device: "waiting for device",
     sleeping: "sleeping",
     offline: "offline",
     error: "error",
@@ -150,7 +152,7 @@ const STATE_LABELS: Record<DeviceLocale, Record<DeviceState, string>> = {
     working: "处理中",
     speaking: "说话中",
     question: "提问中",
-    device: "设备模式",
+    device: "等待设备",
     sleeping: "休眠中",
     offline: "离线",
     error: "出错",
@@ -187,11 +189,18 @@ function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }
 
+/** Validates an 8-character alphanumeric pairing code, falling back to `DEFAULT_PAIRING_CODE`. */
+export function resolvePairingCode(code: string | undefined): string {
+  if (!code) return DEFAULT_PAIRING_CODE;
+  const normalized = code.trim().toUpperCase();
+  return /^[A-Z0-9]{8}$/.test(normalized) ? normalized : DEFAULT_PAIRING_CODE;
+}
+
 /**
  * Validates a candidate accent color: must be a 6-digit hex color with
- * sufficient contrast against `screenBg` and at least `MIN_MIC_HUE_DISTANCE`
- * degrees from the reserved microphone hue in OKLCH. Falls back to the default
- * character accent otherwise.
+ * sufficient contrast against both `screenBg` and the LED bezel/socket, and at
+ * least `MIN_MIC_HUE_DISTANCE` degrees from the reserved microphone hue in
+ * OKLCH. Falls back to the default character accent otherwise.
  */
 export function resolveDeviceAccent(
   candidate: string | undefined,
@@ -205,8 +214,8 @@ export function resolveDeviceAccent(
   } catch {
     return DEVICE_COLORS.accent;
   }
-  const bgRgb = hexToRgb(screenBg);
-  if (contrastRatio(rgb, bgRgb) < MIN_ACCENT_CONTRAST) return DEVICE_COLORS.accent;
+  if (contrastRatio(rgb, hexToRgb(screenBg)) < MIN_ACCENT_CONTRAST) return DEVICE_COLORS.accent;
+  if (contrastRatio(rgb, hexToRgb(DEVICE_COLORS.bezel)) < MIN_ACCENT_CONTRAST) return DEVICE_COLORS.accent;
   const oklch = rgbToOklch(rgb);
   if (hueDistance(oklch.h, MIC_HUE) < MIN_MIC_HUE_DISTANCE) return DEVICE_COLORS.accent;
   return trimmed.toLowerCase();
@@ -307,8 +316,13 @@ export function sampleReducedLedBrightness(
       return 0.04;
     case "steady":
       return 1;
-    case "audio":
-      return 0.18 + 0.82 * clamp01(audioLevel);
+    case "audio": {
+      // Center-weighted symmetric bar so speaking never collides with uniform idle/pulse at any audioLevel.
+      const center = (count - 1) / 2;
+      const dist = center === 0 ? 0 : Math.abs(ledIndex - center) / center;
+      const level = clamp01(audioLevel);
+      return Number(Math.max(0.18, Math.min(1, 0.22 + (0.28 + 0.5 * level) * (1 - 0.65 * dist))).toFixed(2));
+    }
     case "breathe":
       return 0.3;
     case "pulse":
@@ -414,7 +428,7 @@ export function mountDeviceFace(container: HTMLElement, options: DeviceFaceOptio
   let expression: Expression | null = options.expression ?? null;
   let accent = resolveDeviceAccent(options.accent);
   let audioLevel = clamp01(options.audioLevel ?? 0.45);
-  let pairingCode = options.pairingCode ?? DEFAULT_PAIRING_CODE;
+  let pairingCode = resolvePairingCode(options.pairingCode);
   let errorCode = options.errorCode ?? "E01";
   let blinking = false;
   let activeGesture: Gesture | null = null;
@@ -475,8 +489,8 @@ export function mountDeviceFace(container: HTMLElement, options: DeviceFaceOptio
       socket.style.borderRadius = `${tokens.radius.full}px`;
       socket.style.display = "inline-flex";
       socket.style.boxSizing = "border-box";
-      socket.style.backgroundColor = "rgba(255, 255, 255, 0.10)";
-      socket.style.border = "1px solid rgba(255, 255, 255, 0.34)";
+      socket.style.backgroundColor = DEVICE_COLORS.ledSocketBg;
+      socket.style.border = `${tokens.border.width.hairline}px solid ${DEVICE_COLORS.ledSocketBorder}`;
       const dot = document.createElement("span");
       dot.className = "nl-device-led";
       dot.style.width = "100%";
@@ -780,7 +794,7 @@ export function mountDeviceFace(container: HTMLElement, options: DeviceFaceOptio
 
   return {
     setState(next) {
-      if (destroyed) return;
+      if (destroyed || next === state) return;
       state = next;
       syncMeta();
       scheduleBlink();
@@ -796,7 +810,7 @@ export function mountDeviceFace(container: HTMLElement, options: DeviceFaceOptio
       // Expressions do not affect LEDs (section 9).
     },
     playGesture(gesture) {
-      if (destroyed || !screenSvg) return;
+      if (destroyed || reducedMotion || !screenSvg) return;
       // On LEDs, gestures are a defined no-op.
       clearGestureTimer();
       activeGesture = gesture;
@@ -818,7 +832,7 @@ export function mountDeviceFace(container: HTMLElement, options: DeviceFaceOptio
     },
     setPairingCode(code) {
       if (destroyed) return;
-      pairingCode = code;
+      pairingCode = resolvePairingCode(code);
       syncAriaLabels();
       if (state === "pairing") renderScreen();
     },

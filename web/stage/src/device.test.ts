@@ -126,12 +126,16 @@ describe("device face renderer", () => {
       expect(host.querySelector(`[data-glyph="${glyph}"]`)).not.toBeNull();
     }
 
-    // Pairing shows the full 8-character code and updates via setPairingCode.
+    // Pairing shows the full 8-character code, updates via setPairingCode, and falls back on invalid codes.
     view.setState("pairing");
     expect(DEFAULT_PAIRING_CODE).toHaveLength(8);
     expect(host.querySelector('[data-glyph="pairing-code"]')?.textContent).toBe(DEFAULT_PAIRING_CODE);
     view.setPairingCode("M4N8Q2W6");
     expect(host.querySelector('[data-glyph="pairing-code"]')?.textContent).toBe("M4N8Q2W6");
+    view.setPairingCode("X");
+    expect(host.querySelector('[data-glyph="pairing-code"]')?.textContent).toBe(DEFAULT_PAIRING_CODE);
+    view.setPairingCode("");
+    expect(host.querySelector('[data-glyph="pairing-code"]')?.textContent).toBe(DEFAULT_PAIRING_CODE);
 
     // Speaking mouth bar grows with audioLevel.
     view.setState("speaking");
@@ -191,15 +195,17 @@ describe("device face renderer", () => {
       view.destroy();
     }
 
-    // Reduced motion: every state has a distinct static visual signature (color + LED brightness vector).
-    const signatures = new Set<string>();
-    const distinctStates: DeviceState[] = ["idle", "listening", "working", "speaking", "question", "sleeping", "offline", "pairing", "error"];
-    for (const state of distinctStates) {
-      const spec = ledSpecFor(state);
-      const vec = Array.from({ length: 8 }, (_, i) => sampleReducedLedBrightness(spec.pattern, 0.45, i, 8).toFixed(2)).join(",");
-      signatures.add(`${spec.color}:${vec}`);
+    // Reduced motion: every state has a distinct static visual signature across speaking audio levels too.
+    for (const audio of [0, 0.146, 0.45, 0.61, 1]) {
+      const signatures = new Set<string>();
+      const distinctStates: DeviceState[] = ["idle", "listening", "working", "speaking", "question", "sleeping", "offline", "pairing", "error"];
+      for (const state of distinctStates) {
+        const spec = ledSpecFor(state);
+        const vec = Array.from({ length: 8 }, (_, i) => sampleReducedLedBrightness(spec.pattern, audio, i, 8).toFixed(2)).join(",");
+        signatures.add(`${spec.color}:${vec}`);
+      }
+      expect(signatures.size).toBe(distinctStates.length);
     }
-    expect(signatures.size).toBe(distinctStates.length);
   });
 
   it("plays gestures once on the small screen and treats them as a no-op on LEDs", () => {
@@ -217,6 +223,15 @@ describe("device face renderer", () => {
       expect(screenHost.querySelector("[data-gesture]")).toBeNull();
     }
     screenView.destroy();
+
+    // Reduced motion: playGesture is a no-op and schedules no timer.
+    const reducedClock = new FakeClock();
+    const reducedHost = document.createElement("div");
+    const reducedView = mountDeviceFace(reducedHost, { surface: "screen", state: "working", reducedMotion: true, timers: reducedClock.timers });
+    reducedView.playGesture("nod");
+    expect(reducedClock.pendingCount).toBe(0);
+    expect(reducedHost.querySelector("[data-gesture]")).toBeNull();
+    reducedView.destroy();
 
     // LEDs: defined no-op, schedules no timer and does not alter LED brightness.
     const ledClock = new FakeClock();
@@ -270,7 +285,7 @@ describe("device face renderer", () => {
     expect(ledClock.pendingCount).toBe(0);
     ledView.destroy();
 
-    // Screen blink runs in idle and stops completely after destroy().
+    // Screen blink runs in idle, is not reset by redundant setState("idle"), and stops completely after destroy().
     const clock = new FakeClock();
     const host = document.createElement("div");
     const view = mountDeviceFace(host, {
@@ -280,7 +295,9 @@ describe("device face renderer", () => {
       random: () => 0,
     });
     expect(clock.pendingCount).toBe(2); // blink + LED tick
-    clock.advance(BLINK_MIN_MS);
+    clock.advance(1000);
+    view.setState("idle");
+    clock.advance(BLINK_MIN_MS - 1000);
     expect(host.querySelector('[data-glyph="blink"]')).not.toBeNull();
     clock.advance(BLINK_HOLD_MS);
     expect(host.querySelector('[data-glyph="blink"]')).toBeNull();
