@@ -44,7 +44,7 @@ A **routine** is a saved prompt with one or more triggers, kept at the gateway f
 **Triggers.**
 
 - **Schedule:** a cron expression in the user's time zone, or one moment. *Proposal:* the minimum interval is one hour, as in Claude Code's cloud tasks.
-- **Event:** a webhook the gateway receives. GitHub first: pull requests, issues, releases, and pushes, each with filters (author, title, branches, labels, draft, merged; equals, contains, matches). The gateway checks GitHub's signature with the routine's secret. Other sources are generic webhooks with a per-routine secret. A gateway that GitHub cannot reach polls GitHub instead, *proposal* every 5 minutes.
+- **Event:** something new at a source: GitHub (pull requests, issues, releases, pushes), a news or blog feed, a device's event, or a generic webhook, each with filters. How the gateway learns of it is section 3.3.
 - **Call:** a URL with a per-routine token, shown once and replaceable, for scripts and other services.
 
 **Runs.** A run is a session started or continued from the saved prompt (3.2), and it archives itself when the work is done, as every session does. By default the run is a shared session in the gateway's harness, using the remote tools of the account's online nodes; the user may pin a routine to a node instead, and a run whose node is offline waits for it, up to a limit, and then fails with a notice. Optionally a routine hands its result to an existing session that accepts tasks (UI 4.12) instead of only keeping it in its own session.
@@ -64,19 +64,52 @@ A **routine** is a saved prompt with one or more triggers, kept at the gateway f
 - *Proposal:* a session started by a routine cannot create routines, so that a routine cannot multiply itself (E7).
 - The timers and monitors of section 2 are hidden the same way, in the `timers` and `monitors` toolsets.
 
-### 3.2 New session each run, or one that continues
+### 3.2 New session each run, or one session reused
 
 *(user, 2026-12-06)* The user chooses per routine:
 
-- **New each run.** Every run starts a new session from the saved prompt. The runs are independent, and a run knows earlier ones only through memory (S3) and the archive. This suits a review of each pull request. *Proposal:* the default, as in Claude Code and OpenClaw.
-- **Continue.** The routine keeps one line of sessions: each run is appended to the previous run's session, so it knows what earlier runs found, as in ChatGPT's tasks made in a chat, Manus, and Perplexity. This suits a daily news digest that should not repeat yesterday's. Sessions here are short-lived too (S5): when the previous run's session has archived itself since, the next run carries it on from its archive summary, which keeps the context small and needs no cache that has long expired. The routine's screen shows the line as one history.
+- **New each run**, the default *(user, 2026-12-06)*. Every run starts a new session from the saved prompt. The runs are independent, and a run knows earlier ones only through memory (S3) and the archive. This suits a review of each pull request, and matches Claude Code and OpenClaw.
+- **One session, reused** *(user, 2026-12-06)*. The first run creates the routine's session, and every later run is appended to it, so it knows what earlier runs found, as in ChatGPT's tasks made in a chat, Manus, and Perplexity. This suits a daily news digest that should not repeat yesterday's. Sessions here are short-lived too (S5): when the previous run's session has archived itself since, the next run carries it on from its archive summary, which keeps the context small and needs no cache that has long expired. The routine's screen shows the line as one history.
 
 In either mode, runs of one routine never overlap: a firing that arrives while a run is still going waits for it, and firings beyond the routine's limit are dropped and counted.
+
+### 3.3 How triggers fire
+
+*Proposal, 2026-12-06.* The user named this the hardest part. A gateway may be self-hosted behind a home router, and its listeners bind to loopback by default (T5), so the outside world often cannot call it, while a webhook needs exactly that. And a trigger fires on its own, so a careless one spends money unseen. The design rests on four rules.
+
+**1. The gateway decides, the model does not.** Watching, filtering, and deduplicating are plain gateway code with no model call. A trigger costs no tokens until an event matches; filters are declarative (a field, an operator, a value) and never user code (T8). Whether an item is interesting beyond what filters can say is for the run to judge, and a run may end silently (M5).
+
+**2. Every source can be pulled; push is an addition.**
+
+| Way | Works when | How |
+|---|---|---|
+| Clock | Always | The gateway's scheduler |
+| Pull | The gateway can reach the source; nothing needs to reach the gateway | The gateway polls with conditional requests: GitHub's REST API with `If-None-Match`, where an authorized request answered `304` does not count against the rate limit, at least the interval GitHub's `x-poll-interval` asks for ([GitHub's REST best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api), read 2026-12-06); feeds (RSS, Atom, JSON Feed) with `ETag` and `Last-Modified`. *Proposal:* every 5 minutes for GitHub, 15 for feeds, and never more often than a source asks |
+| Push | The operator has given the user listener a public HTTPS origin (0002) | A webhook to `/hooks/<routine>/<trigger>` on the user listener; GitHub's `X-Hub-Signature-256` or a generic HMAC with the trigger's secret is checked before anything else, the gateway answers within GitHub's 10 seconds and works afterwards ([GitHub's webhook best practices](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks)) |
+| Devices | A node or entry is online | Its events (a button, a sensor, something a desktop sees on the local network) travel up the connection it already holds (`nl-link`), so nothing has to reach in |
+
+A pushed source is still pulled now and then, *proposal* hourly, to catch deliveries lost while the gateway was down; GitHub's documentation leaves redelivery after an outage to the receiver. So push brings speed, and pull keeps it correct. Every self-hosted agent that was read meets the same wall: n8n needs a public base URL or a tunnel for webhooks and falls back to polling behind a VPN, and OpenClaw's Gmail trigger needs a public endpoint through Tailscale Funnel. NL does not hard-wire a relay or tunnel service (E6); an operator who wants push gives the gateway a public origin, and the Routines screen says which way each trigger uses ("Checked every 5 minutes: this gateway cannot be reached from the internet").
+
+**3. Each event fires at most once.** An event is recorded at the gateway (PostgreSQL, E4) under a key from its source, such as GitHub's `X-GitHub-Delivery` or the item's id with the repository, so a redelivery, a poll that sees it again, or both ways finding it fire one run. Each pulled source keeps a cursor. Due schedules and pending events are claimed in a transaction (`FOR UPDATE SKIP LOCKED`), so several gateway instances fire a routine once (the Stage 5 exit criterion).
+
+**4. Events are made small and grouped.**
+
+- The run receives a short normalized event (for a pull request: repository, number, title, author, branches, labels, link), wrapped as untrusted data, rather than a GitHub payload of many kilobytes; the run fetches more with its tools if it needs it.
+- *Proposal:* a trigger can collect events over a window and fire once with all of them, for instance new pull requests at most once an hour, which turns a busy repository into one run instead of dozens.
+- Beyond the routine's hourly limit, events are dropped and counted, never queued without bound.
+
+**Credentials.** A source that needs an account (a GitHub token with read access to the repositories) is a connection of the user's, stored in the gateway's vault (T3): usable, never shown again, and removed with the account. For push from GitHub, *proposal:* the gateway shows the webhook URL and secret for the user to add to the repository; it registers the hook itself through the API only when the token is allowed to. A GitHub App per deployment is left for later, since each operator would have to register their own.
+
+**When something goes wrong.**
+
+- The gateway was down when a schedule came due: on its return it fires once if the run is less than one interval late, and otherwise records the run as missed; it never fires every missed time in a row.
+- A source keeps failing (a revoked token, a deleted repository): after a few attempts the trigger pauses and the user is told.
+- Schedules are kept with an IANA time zone, and a time that daylight saving skips or repeats fires once.
 
 ## 4. Where it lands
 
 - Stage 3: timers, with the harness. Monitors on the built-in shell and file sources come with those toolsets.
-- Stage 5: routines (schedules, GitHub and generic webhooks, calls), monitors on remote sources, and the Routines screen; this replaces the roadmap's "routines as data" with this design.
+- Stage 5: routines (schedules, pulled sources, webhooks, device events, calls), monitors on remote sources, and the Routines screen; this replaces the roadmap's "routines as data" with this design.
 - Stage 2 needs nothing new, but the gateway's public listener must be able to receive webhooks later (an unauthenticated route that checks a signature, T5).
 
 ## 5. For approval
@@ -84,7 +117,8 @@ In either mode, runs of one routine never overlap: a firing that arrives while a
 1. Session timers: firing only between turns, a 24-hour maximum age, one-minute minimum repeat, 20 per session, and a pending timer keeping the session from archiving.
 2. Session monitors: sources from toolsets, a 1-hour lifetime, and a running monitor keeping the session from archiving.
 3. Timers and monitors as built-in toolsets, not core tools, and no sleep tool.
-4. Routines as described in section 3, running by default as shared sessions in the gateway's harness, with a one-hour minimum schedule, GitHub events by webhook with polling as the fallback, and Claude Code's caps as starting limits.
+4. Routines as described in section 3, running by default as shared sessions in the gateway's harness, with a one-hour minimum schedule and Claude Code's caps as starting limits.
 5. The hidden `routines` toolset (3.1): approval for create, update, and delete, and no routines created by a routine's own run.
-6. The two session modes (3.2), new each run by default, and continuing through archive summaries.
-7. The names: timer (定时器), monitor (监视器), routine (例行任务).
+6. Reusing one session through archive summaries (3.2); the two modes and the default were settled by the user on 2026-12-06.
+7. How triggers fire (3.3): no model call before an event matches, pull for every source with push as an addition and pull as its check, one firing per event, small and grouped events, the user's connections in the vault, and webhooks the user adds by hand unless the token may register them.
+8. The names: timer (定时器), monitor (监视器), routine (例行任务).
