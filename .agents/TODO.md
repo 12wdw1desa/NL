@@ -6,16 +6,6 @@ Outstanding work. Stages, exit criteria, spikes, and budgets are in [plan/roadma
 
 - [ ] The Code of Conduct reporting email stays a placeholder (`[reporting address to be announced]` in CODE_OF_CONDUCT.md, `[举报邮箱待公布]` in CODE_OF_CONDUCT.zh-CN.md) for the long term (user, 2026-11-30); do not ask for it again until the user brings it up.
 
-## Stage 0: Ground
-
-- [ ] Rewrite docs/architecture.md, and the design sections of README.md and README.zh-CN.md, from [memory/distributed-design.md](memory/distributed-design.md) and architecture-invariants. They predate the distributed design and are wrong in many places. Write the new docs/architecture.md in English; a zh-CN translation is optional. What must change:
-  - every node runs the harness, the phone included (the docs say the phone runs no agent loop); an ESP32 runs the agent loop and keeps its harness at the gateway (user, 2026-12-06; docs/design/0003);
-  - the gateway is trusted and required: it is the login system, holds the keys, calls the models, and stores the shared file system (the docs promise end-to-end encryption that hides conversations from the gateway);
-  - sessions are local JSONL; memory and compacts live in the shared file system; describe urgent and normal memory, forks, compacts, and remote capabilities (tools, sub-agents, and environments, user 2026-12-06);
-  - nodes reach each other through the gateway first, with direct routes last (the docs put the connection ladder at the centre);
-  - drop MQTT and "扩展脚本走 MCP 或 WASM 沙箱" (extensions are MCP servers outside the node process, T8);
-  - the avatar section was rewritten on 2026-11-19 for the pet's two modes and avatar packs; it is current and only needs translating.
-
 ## Stage 1: Design
 
 - [ ] Upgrade Tauri from 2.12 to 2.13 (tauri 2.13.0, tauri-build and tauri-plugin 2.8.0, wry 0.58, tao 0.38, all released 2026-11-24 to 28; `cargo update -p tauri -p tauri-build -p tauri-plugin -p tauri-plugin-notification -p tauri-utils` resolves). It moves the Linux GTK stack from glib 0.18 to 0.22 and so clears Dependabot alert 1 (GHSA-wrw7-89jp-8q8g, unsound `VariantStrIter` in glib below 0.20). The alert does not reach NL today: glib is a Linux-only dependency of gtk 0.18 and webkit2gtk 2.0, and no crate in Cargo.lock calls `array_iter_str` or `VariantStrIter` (registry sources searched on 2026-11-30). The new wry changes what the code-avatar sandbox and the title bar rest on, so after upgrading rerun the sandbox probe and the title bar script ([avatar-packs](memory/avatar-packs.md), [desktop-app-checks](memory/desktop-app-checks.md)). Raise the `@tauri-apps` npm packages in the same change: the Tauri CLI refuses to build when they and the crates are on different minor releases, and Dependabot leaves their minor and major updates, and those of the `windows` and `webview2-com` crates, to this upgrade (.github/dependabot.yml, 2026-12-06).
