@@ -69,8 +69,12 @@ describe("the idle limit", () => {
     expect(clampArchiveThreshold(10_000, 256_000)).toBe(MIN_ARCHIVE_THRESHOLD);
     expect(clampArchiveThreshold(512_000, 128_000)).toBe(128_000);
 
+    expect(parseCacheLifetime("5")).toBe(5);
     expect(parseCacheLifetime(String(24 * 60))).toBe(24 * 60);
     expect(parseCacheLifetime("bogus")).toBe(DEFAULT_CACHE_LIFETIME);
+    expect(parseContextLength({ toString: null })).toBe(DEFAULT_CONTEXT_LENGTH);
+    expect(parseArchiveThreshold({ toString: null }, 256_000)).toBe(DEFAULT_ARCHIVE_THRESHOLD);
+    expect(parseCacheLifetime({ toString: null })).toBe(DEFAULT_CACHE_LIFETIME);
 
     expect(formatTokens(32_000)).toBe("32K");
     expect(formatTokens(128_000)).toBe("128K");

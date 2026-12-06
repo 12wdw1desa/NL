@@ -39,7 +39,7 @@ export const DEFAULT_ARCHIVE_THRESHOLD = 128_000;
 export const ARCHIVE_THRESHOLDS = [32_000, 64_000, 128_000, 256_000, 512_000, 1_000_000] as const;
 
 /** Cache lifetime choices in minutes (0003, section 4.7); 3 days by default. */
-export const CACHE_LIFETIMES = [HOUR, 6 * HOUR, DAY, 3 * DAY, 7 * DAY] as const;
+export const CACHE_LIFETIMES = [5, HOUR, 6 * HOUR, DAY, 3 * DAY, 7 * DAY] as const;
 export const DEFAULT_CACHE_LIFETIME = 3 * DAY;
 
 export interface AutoArchiveOptions {
@@ -89,16 +89,25 @@ export function parseIdleLimit(value: string | null | undefined): IdleLimit {
   return IDLE_LIMITS.includes(minutes) ? minutes : DEFAULT_IDLE_LIMIT;
 }
 
+function toFiniteNumber(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
 /** Reads a stored context length; anything outside `CONTEXT_LENGTHS` is the default. */
 export function parseContextLength(value: unknown): number {
-  const tokens = Number(value);
-  return (CONTEXT_LENGTHS as readonly number[]).includes(tokens) ? tokens : DEFAULT_CONTEXT_LENGTH;
+  const tokens = toFiniteNumber(value);
+  return tokens !== null && (CONTEXT_LENGTHS as readonly number[]).includes(tokens) ? tokens : DEFAULT_CONTEXT_LENGTH;
 }
 
 /** Reads a stored archiving threshold, clamped to `[MIN_ARCHIVE_THRESHOLD, contextLength]`. */
 export function parseArchiveThreshold(value: unknown, contextLength: number = DEFAULT_CONTEXT_LENGTH): number {
-  const tokens = Number(value);
-  if (!(ARCHIVE_THRESHOLDS as readonly number[]).includes(tokens)) {
+  const tokens = toFiniteNumber(value);
+  if (tokens === null || !(ARCHIVE_THRESHOLDS as readonly number[]).includes(tokens)) {
     return clampArchiveThreshold(DEFAULT_ARCHIVE_THRESHOLD, contextLength);
   }
   return clampArchiveThreshold(tokens, contextLength);
@@ -106,8 +115,8 @@ export function parseArchiveThreshold(value: unknown, contextLength: number = DE
 
 /** Reads a stored cache lifetime in minutes; anything outside `CACHE_LIFETIMES` is the default. */
 export function parseCacheLifetime(value: unknown): number {
-  const minutes = Number(value);
-  return (CACHE_LIFETIMES as readonly number[]).includes(minutes) ? minutes : DEFAULT_CACHE_LIFETIME;
+  const minutes = toFiniteNumber(value);
+  return minutes !== null && (CACHE_LIFETIMES as readonly number[]).includes(minutes) ? minutes : DEFAULT_CACHE_LIFETIME;
 }
 
 /** Formats a token count such as `128_000` as `"128K"` or `1_000_000` as `"1M"`. */

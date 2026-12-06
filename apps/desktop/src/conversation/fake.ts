@@ -1077,7 +1077,7 @@ export function createFakeSource(locale: Locale): SessionSource {
           waitsForDevice: false,
           blocks: [],
         },
-        { deviceId: item.deviceId, idleFor: 0 },
+        { deviceId: item.deviceId, idleFor: 0, unmarkedTailTokens: item.unmarkedTailTokens },
         record,
       );
       changed();
@@ -1088,6 +1088,7 @@ export function createFakeSource(locale: Locale): SessionSource {
       if (!item || characterState(item.conversation) !== "idle") return;
       append(item, { kind: "summarized", id: nextId("s") });
       item.meta = { ...item.meta, contextUsed: 0.05 };
+      item.unmarkedTailTokens = 0;
       refresh(item);
     },
     rewind(id, blockId) {

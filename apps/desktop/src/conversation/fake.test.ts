@@ -78,6 +78,11 @@ describe("createFakeSource", () => {
     source.setIdleLimit("auto", { archiveThreshold: 32_000, cacheLifetimeMinutes: 60 });
     expect(status("errands")).toEqual({ kind: "idle", archivesInMinutes: 60 - AUTO_MARGIN - 4 });
     expect(status("hike")).toEqual({ kind: "idle", archivesInMinutes: 60 - AUTO_MARGIN });
+    // A full branch inherits the parent's unmarked tail; compacting resets the unmarked tail to 0 (3 days).
+    const branched = source.branch("hike");
+    expect(status(branched)).toEqual({ kind: "idle", archivesInMinutes: 60 - AUTO_MARGIN });
+    source.compact("hike");
+    expect(status("hike")).toEqual({ kind: "idle", archivesInMinutes: AUTO_FALLBACK });
     source.setIdleLimit(10);
     expect(status("errands")).toEqual({ kind: "idle", archivesInMinutes: 6 });
     // A session idle longer than a new, shorter limit archives within a minute, never in the past.
