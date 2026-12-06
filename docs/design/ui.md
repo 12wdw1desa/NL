@@ -10,7 +10,7 @@
 
 **Review of 2026-12-06.** The user approved the desktop prototype and every proposal it carried: the screens in both languages and modes, the title bar, the themes, the ball and its states, the pet's two modes, code avatars and their message protocol, the words avatar (形象) and avatar pack (形象包), the pet's menu and behavior, background messages, the session and block menus, rewinding and its notice (question 16), Accept tasks on by default, and the order of the sidebar's groups. The proposals left in this note are those for later stages: the API on the user site's port (8) and the message tool's expression (10). Questions 12, 14, and 15 stay open.
 
-**No approvals (user, 2026-12-06).** Nothing asks the user to approve an action or to review one for safety; safety comes from automatic checks ([product rule 11](../../.agents/memory/product-direction.md), T7). The approval card, the waiting-for-approval state and cue, and the pet's approval card were removed from this note that day, and section 4.5 now says what happens instead.
+**No approvals (user, 2026-12-06).** Nothing asks the user to approve an action or to review one for safety; safety comes from automatic checks ([product rule 11](../../.agents/memory/product-direction.md), T7). The approval card, the waiting-for-approval state and cue, and the pet's approval card were removed from this note that day, and section 4.5 now says what happens instead. Later that day the user brought the card back as the confirmation form of a question (4.13), which the character asks only when it chooses to.
 
 **Third revision of 2026-11-19.** The user asked for avatars made of code, the freest way to import a character, and chose to run them sandboxed (6, 10, question 17).
 
@@ -37,7 +37,7 @@ With a self-hosted gateway, the user and the operator are the same person.
 2. **The process is there when wanted.** *(user, 2026-11-18)* Working text and tool calls fill the full-width column of a conversation. The user can hide that column, and the conversation then reads like a chat app.
 3. **Concise first, details one step away.** Every block starts as one line. Expanding it, or opening it in the detail panel, shows everything, down to the raw events.
 4. **Honest states.** Anything running shows what it is doing, on which device, for how long, and how to stop it. A failure shows its reason.
-5. **Ask in place.** Questions (4.13) appear inside the conversation, never as modal dialogs, and never block the rest of the window. Nothing asks for approval (4.5).
+5. **Ask in place.** Questions (4.13) appear inside the conversation, never as modal dialogs, and never block the rest of the window. Nothing requires the user's approval (4.5); a confirmation the character chooses to ask is a question like any other.
 6. **Alive, never blocking** (product rule 3). Within about 300 ms of sending, the avatar's cue and an indicator show that the character is on it.
 7. **A quiet interface, a lively character.** The interface is calm: neutral surfaces with one accent from the theme (section 3). Motion belongs to the character and its messages.
 8. **The app speaks plainly.** Interface text is short and neutral. Only messages speak in character, and the app never writes words for the character, least of all to pull the user back (product rule 5).
@@ -118,7 +118,7 @@ A row reads: status icon, tool icon, the tool's display name with its key argume
 
 ### 4.5 No approvals (T7)
 
-*(user, 2026-12-06)* Nothing asks the user to approve an action or to review one for safety: there is no approval card, no Allow or Deny, and no list of always-allowed tools to keep. A tool the character calls runs at once, after the policy outside the model has checked it automatically (T7). An action the policy refuses shows as a failed tool row with the policy's reason (4.4), and the character carries on. Where a change should be easy to take back, it offers an undo card instead (routines and cloud monitors, [0004](0004-timers-monitors-and-routines.md)). Designing an approval or review step for the user is forbidden ([product rule 11](../../.agents/memory/product-direction.md)).
+*(user, 2026-12-06)* Nothing requires the user to approve an action or to review one for safety: the system shows no approval of its own, with no Allow or Deny, and keeps no list of always-allowed tools. A tool the character calls runs at once, after the policy outside the model has checked it automatically (T7). An action the policy refuses shows as a failed tool row with the policy's reason (4.4), and the character carries on. Where a change should be easy to take back, it offers an undo card instead (routines and cloud monitors, [0004](0004-timers-monitors-and-routines.md)). Designing an approval or review step that the system requires of the user is forbidden ([product rule 11](../../.agents/memory/product-direction.md)). *(user, 2026-12-06, later the same day)* The character may still choose to ask before it acts, with the confirmation form of a question (4.13), when it judges, from what it knows of the user's habits, that this user would want to be asked. That is the character's decision, not a gate: nothing waits for it but the character itself.
 
 ### 4.6 Tasks (S8)
 
@@ -173,6 +173,7 @@ The archive lists the summaries (the compacts folder, S3), newest first, with th
 *(user, 2026-11-19: the character can ask the user a question, as harnesses commonly do)* When the character needs the user to decide something before it goes on, it asks with the question tool, a core tool like message and finish (M5, M6), and the turn waits for the answer.
 
 - A question is the question in the character's words, a few options, each with an optional line of detail, and whether the user may pick one or several. The user can always answer in their own words under Something else, or Skip; the character then goes on as it sees fit.
+- *(user, 2026-12-06)* **Confirmation.** A question can instead ask whether the character may go ahead with one action. It shows with the card the approval used to have: what the character wants to do and on which device, why it asks, and the action's arguments one click away. Asking is the character's choice, guided by the user's habits (4.5, product rule 11); the answer goes back to the character like any answer, and it acts on it, or not, itself.
 - It is asked in place, as a card in the conversation, never as a modal (principle 5), and it stays in chat view. Nothing is picked at first and no button takes the default focus, so a stray Enter answers nothing.
 - While a question waits, what the user sends from the composer is the answer, and the composer says so ("Answer Dafeiyu"); the message also appears as the user's bubble.
 - Once answered or skipped, the card shows the answer and nothing more can be picked.
