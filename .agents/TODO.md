@@ -28,7 +28,7 @@ Outstanding work. Stages, exit criteria, spikes, and budgets are in [plan/roadma
 - [ ] Device faces: the cue set on a small screen and on LEDs, shown in `web/stage`.
 
 - [ ] Review [docs/design/0003-modules-entries-and-context-tools.md](../docs/design/0003-modules-entries-and-context-tools.md) with the user: the module cut, an entry's turns running in the gateway, when marked stretches are dropped, and the names of the context tools (its section 7).
-- [ ] The desktop prototype's Auto archiving (apps/desktop/src/conversation/idleLimit.ts) still archives every idle session 5 minutes before its cache expires; follow 0003 section 4.6 (archive early only when the unmarked tail is above the archiving threshold) once the user approves the threshold. Settings > Sessions also needs the context length and the compaction threshold (128K by default, 32K to the context length; 0003 section 4.7, user 2026-12-06).
+- [ ] The desktop prototype's Auto archiving (apps/desktop/src/conversation/idleLimit.ts) still archives every idle session 5 minutes before its cache expires; follow 0003 section 4.6 (archive early only when the unmarked tail is above the archiving threshold) once the user approves the threshold. Settings > Sessions also needs the archiving threshold (128K by default, a floor of 32K proposed, at most the context length) and the context length (0003 sections 4.6 and 4.7, user 2026-12-06).
 
 ## Spikes
 
