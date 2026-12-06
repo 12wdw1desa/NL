@@ -11,7 +11,7 @@
  * kept on this device (sidebarLayout.ts).
  *
  * Each row shows the title and one status line: what the session is doing,
- * that it waits for approval, for an answer, or for its device, or that it
+ * that it waits for an answer or for its device, or that it
  * is idle, with the archive countdown, and for a dispatched task, where it
  * came from. A row's menu holds the session's actions (section 4.15).
  */
@@ -31,7 +31,6 @@ import {
   Settings,
   Smile,
   MessageCircleQuestionMark,
-  ShieldQuestionMark,
   Smartphone,
   Speaker,
   WifiOff,
@@ -223,14 +222,6 @@ function Row({ item, current, onSelect }: { item: SessionSummary; current: boole
         <>
           <span className={styles.activity} aria-hidden />
           {status.text}
-        </>
-      );
-      break;
-    case "approval":
-      line = (
-        <>
-          <ShieldQuestionMark className={styles.attention} aria-hidden />
-          {t.sidebar.approval}
         </>
       );
       break;

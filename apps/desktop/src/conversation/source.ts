@@ -27,7 +27,6 @@ export interface Device {
 /** What a live session is doing, for its status line in the sidebar (note, section 5). */
 export type SessionStatus =
   | { kind: "working"; text: string }
-  | { kind: "approval" }
   | { kind: "question" }
   | { kind: "device" }
   /** Idle, and archives itself in this many minutes (note, section 4.11). */
@@ -80,8 +79,6 @@ export interface SessionSource {
   send(id: string, text: string, quote?: Quote): void;
   /** Stops the running turn (P7). */
   stop(id: string): void;
-  /** Answers an approval request (T7). */
-  answer(id: string, approvalId: string, decision: "allowed" | "denied"): void;
   /**
    * Answers the character's question, or skips it (note, section 4.13).
    * A message sent while a question waits answers it too (`send`).

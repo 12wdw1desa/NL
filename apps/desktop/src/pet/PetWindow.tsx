@@ -30,10 +30,10 @@ import { avatarFileUrl, checkAvatar, loadAvatars, runtimeFileUrl, type AvatarLis
 import { shouldStartDrag, type Point } from "../drag";
 import { useI18n } from "../i18n/I18n";
 import { Avatar, type AvatarCue } from "../ui/Avatar";
-import { followPlay, followStatus, openMainWindow, openPetMenu, petRequests, subscribePet, type PetMessage, type PetStatus } from "./channel";
+import { followPlay, followStatus, openMainWindow, openPetMenu, sendPetText, subscribePet, type PetMessage, type PetStatus } from "./channel";
 import { chooseLook, loadPetPrefs, lookId, type Look } from "./look";
 import { PetBubble } from "./PetBubble";
-import { PetActivity, PetApproval, PetInput } from "./PetPanels";
+import { PetActivity, PetInput } from "./PetPanels";
 import styles from "./PetWindow.module.css";
 
 /** The ball's share of the window's shorter side. */
@@ -55,7 +55,7 @@ export function PetWindow() {
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState<PetMessage | null>(null);
-  const [status, setStatus] = useState<PetStatus>({ activity: null, approval: null });
+  const [status, setStatus] = useState<PetStatus>({ activity: null });
   const [inputOpen, setInputOpen] = useState(false);
   /** A click waits this long to see whether it is the first of a double click, which plays instead. */
   const clickTimer = useRef<number | undefined>(undefined);
@@ -166,14 +166,7 @@ export function PetWindow() {
         <PackView key={lookId(look)} look={look} cue={cue} view={view} onFail={(id) => setFailed((before) => new Set(before).add(id))} />
       )}
       {inputOpen ? (
-        <PetInput onSend={petRequests.send} onClose={() => setInputOpen(false)} />
-      ) : status.approval ? (
-        <PetApproval
-          name={status.approval.name}
-          action={status.approval.action}
-          onAnswer={(decision) => status.approval && petRequests.answer(status.approval.session, status.approval.id, decision)}
-          onDetails={() => status.approval && petRequests.details(status.approval.session)}
-        />
+        <PetInput onSend={sendPetText} onClose={() => setInputOpen(false)} />
       ) : message ? (
         <PetBubble
           key={message.id}

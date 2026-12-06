@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { Tooltip } from "radix-ui";
@@ -65,7 +65,7 @@ describe("MemoryScreen", () => {
 });
 
 describe("ToolsScreen", () => {
-  it("groups toolsets by source, turns one off, and sets a tool's permission", async () => {
+  it("groups toolsets by source and switches individual tools and toolsets independently", async () => {
     const user = userEvent.setup();
     inEnglish(<ToolsScreen toolsets={demo.toolsets} />);
     for (const group of Object.values(en.screens.tools.groups)) expect(screen.getByRole("region", { name: group })).toBeTruthy();
@@ -73,10 +73,13 @@ describe("ToolsScreen", () => {
     expect(shell.getAttribute("aria-checked")).toBe("true");
     await user.click(shell);
     expect(shell.getAttribute("aria-checked")).toBe("false");
-    // The first toolset starts open, with each tool's permission.
-    const write = screen.getByRole("combobox", { name: "write_file" }) as HTMLSelectElement;
-    fireEvent.change(write, { target: { value: "allow" } });
-    expect(write.value).toBe("allow");
+    // The first toolset starts open, with a switch for each tool.
+    const write = screen.getByRole("switch", { name: en.screens.tools.on("write_file") });
+    expect(write.getAttribute("aria-checked")).toBe("false");
+    await user.click(write);
+    expect(write.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: en.screens.tools.on("Files") }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("switch", { name: en.screens.tools.on("delete_file") }).getAttribute("aria-checked")).toBe("false");
   });
 });
 

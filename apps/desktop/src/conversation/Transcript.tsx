@@ -34,7 +34,7 @@ import {
   Versions,
   WorkingText,
 } from "./Blocks";
-import { ApprovalCard, DispatchCard, QuestionCard, ReceivedCard } from "./Cards";
+import { DispatchCard, QuestionCard, ReceivedCard } from "./Cards";
 import {
   characterState,
   shownBlocks,
@@ -63,7 +63,6 @@ interface Props {
   conversation: Conversation;
   view: View;
   onOpen: (call: ToolCall) => void;
-  onAnswer: (approvalId: string, decision: "allowed" | "denied") => void;
   onAnswerQuestion: (questionId: string, answer: QuestionAnswer) => void;
   /** Opens another session, such as the one a task went to or came from. */
   onOpenSession: (id: string) => void;
@@ -99,7 +98,7 @@ function BlockMenu({ copy, entries, children }: { copy?: string; entries: readon
   );
 }
 
-export function Transcript({ conversation, view, onOpen, onAnswer, onAnswerQuestion, onOpenSession, onCarryOn, actions }: Props) {
+export function Transcript({ conversation, view, onOpen, onAnswerQuestion, onOpenSession, onCarryOn, actions }: Props) {
   const { t } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -186,10 +185,6 @@ export function Transcript({ conversation, view, onOpen, onAnswer, onAnswerQuest
         return <ToolRow call={block.call} onOpen={onOpen} />;
       case "tools":
         return <ToolGroup calls={block.calls} onOpen={onOpen} />;
-      case "approval":
-        return (
-          <ApprovalCard request={block.request} character={character} onAnswer={(decision) => onAnswer(block.request.id, decision)} />
-        );
       case "question":
         return (
           <QuestionCard
@@ -246,7 +241,7 @@ export function Transcript({ conversation, view, onOpen, onAnswer, onAnswerQuest
         {blocks.map(item)}
         {conversation.activity && (
           <div className={styles.working} role="status">
-            {/* The avatar shows what the turn waits for: an approval, an answer, a device, or nothing. */}
+            {/* The avatar shows whether the turn is working or waiting for an answer or a device. */}
             <Avatar size={20} cue={characterState(conversation)} />
             <span>{conversation.activity.text ?? t.blocks.thinking}</span>
             <span className={styles.dots} aria-hidden>

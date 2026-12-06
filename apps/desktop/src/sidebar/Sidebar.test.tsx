@@ -83,7 +83,7 @@ describe("Sidebar", () => {
     renderSidebar();
     const row = (title: string) => screen.getByRole("button", { name: new RegExp(`^${title}`) });
     expect(row("Errands this week").textContent).toContain(en.sidebar.idle("51 min"));
-    expect(row("Weekend hike").textContent).toContain(en.sidebar.approval);
+    expect(row("Weekend hike").textContent).toContain(en.sidebar.idle("55 min"));
     expect(row("Sorting photos").textContent).toContain(en.sidebar.question);
     expect(row("Message Mia").textContent).toContain(en.sidebar.waitingForDevice);
     expect(row("Sort the Downloads folder").textContent).toContain("Moving files…");
@@ -148,7 +148,7 @@ describe("Sidebar", () => {
     const user = userEvent.setup();
     const source = createFakeSource("en");
     renderSidebar(source);
-    fireEvent.contextMenu(screen.getByRole("button", { name: /^Weekend hike/ }));
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Sort the Downloads folder/ }));
     const summarize = await screen.findByRole("menuitem", { name: en.menu.summarize });
     expect(summarize.getAttribute("aria-disabled")).toBe("true");
     await user.keyboard("{Escape}");

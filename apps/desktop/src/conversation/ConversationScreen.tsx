@@ -49,7 +49,6 @@ export function ConversationScreen({ source, id, view, onOpen, onOpenSession }: 
         conversation={conversation}
         view={view}
         onOpen={onOpen}
-        onAnswer={(approvalId, decision) => source.answer(id, approvalId, decision)}
         onAnswerQuestion={(questionId, answer) => source.answerQuestion(id, questionId, answer)}
         onOpenSession={onOpenSession}
         onCarryOn={carryOn}

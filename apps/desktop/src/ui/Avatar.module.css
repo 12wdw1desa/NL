@@ -113,7 +113,6 @@
   fill: var(--nl-character-glyph);
 }
 
-.alert,
 .ask,
 .sleep {
   display: none;
@@ -130,7 +129,6 @@
   transform-origin: 48.25% 95%;
 }
 
-.avatar[data-cue="approval"] .motion,
 .avatar[data-cue="question"] .motion,
 .avatar[data-cue="device"] .motion {
   transform-origin: 51.75% 95%;
@@ -235,44 +233,6 @@
 .avatar[data-cue="working"] .cheek,
 .avatar[data-cue="working"] .sparkle {
   animation: none;
-}
-
-/* ---- Approval: knocking, hopeful, with "!" ---- */
-
-.avatar[data-cue="approval"] .motion {
-  animation: knock 2s ease-in-out infinite;
-}
-
-.avatar[data-cue="approval"] .eyes {
-  transform: scale(1.06, 1.16);
-}
-
-.avatar[data-cue="approval"] .gaze {
-  animation: none;
-  transform: translate(1.5%, -2.5%);
-}
-
-.avatar[data-cue="approval"] .open {
-  animation: blink-now-and-then 4s ease-in-out infinite;
-}
-
-.avatar[data-cue="approval"] .cheek {
-  animation: none;
-  opacity: 0.95;
-}
-
-.avatar[data-cue="approval"] .happy,
-.avatar[data-cue="approval"] .sparkle {
-  animation: none;
-}
-
-.avatar[data-cue="approval"] .bubble {
-  display: block;
-  animation: pulse 2s ease-in-out infinite;
-}
-
-.avatar[data-cue="approval"] .alert {
-  display: inline;
 }
 
 /* ---- Question: tilting its head, one eye narrowed, with "?" ---- */
@@ -712,55 +672,6 @@
   }
   86% {
     transform: scale(1, 1);
-  }
-}
-
-/* Two little bobs, as if knocking, then a pause. */
-@keyframes knock {
-  0%,
-  40%,
-  100% {
-    transform: translateY(0) rotate(0deg) skewX(0deg) scale(1, 1);
-  }
-  8% {
-    transform: translateY(-5%) rotate(0deg) skewX(0deg) scale(0.97, 1.04);
-  }
-  16% {
-    transform: translateY(0) rotate(0deg) skewX(0deg) scale(1.05, 0.95);
-  }
-  24% {
-    transform: translateY(-4%) rotate(0deg) skewX(0deg) scale(0.98, 1.03);
-  }
-  32% {
-    transform: translateY(0) rotate(0deg) skewX(0deg) scale(1.04, 0.96);
-  }
-}
-
-@keyframes blink-now-and-then {
-  0%,
-  48%,
-  53%,
-  100% {
-    transform: scale(1, 1);
-  }
-  50%,
-  51% {
-    transform: scale(1.1, 0.1);
-  }
-}
-
-@keyframes pulse {
-  0%,
-  20%,
-  40%,
-  100% {
-    transform: scale(1);
-  }
-  10% {
-    transform: scale(1.15);
-  }
-  30% {
-    transform: scale(1.1);
   }
 }
 

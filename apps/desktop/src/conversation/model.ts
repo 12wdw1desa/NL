@@ -4,7 +4,7 @@
  * A session's conversation is a list of blocks in the order they happened.
  * Each block is one kind of thing from section 4.2 of the note: the user's
  * messages, the character's messages (the message tool, M5), working text,
- * thinking, tool calls, approvals, questions, dispatched and received tasks,
+ * thinking, tool calls, questions, dispatched and received tasks,
  * and markers. Screens only render blocks; a `SessionSource` (source.ts)
  * supplies them. In Stage 1 the source is a scripted fake; Stage 3 builds
  * blocks from the harness's events.
@@ -15,7 +15,7 @@
  * a rewound marker ends the list while later blocks wait to be restored.
  */
 
-export type ToolStatus = "running" | "done" | "failed" | "cancelled" | "waiting" | "offline";
+export type ToolStatus = "running" | "done" | "failed" | "cancelled" | "offline";
 
 /** The fixed categories of tools, each with its own icon (note, section 3). */
 export type ToolCategory = "web" | "files" | "memory" | "messages" | "booking" | "device" | "task" | "other";
@@ -58,19 +58,6 @@ export interface ToolCall {
   startedAt: string;
 }
 
-export type ApprovalReason = "spends" | "deletes" | "contacts" | "physical";
-
-export interface ApprovalRequest {
-  id: string;
-  /** What the character wants to do, as a verb phrase: "buy a bus ticket". */
-  action: string;
-  device: string;
-  reason: ApprovalReason;
-  /** The arguments, one click away. */
-  arguments: string;
-  decision?: "allowed" | "denied";
-}
-
 /** What the user gave for a question: the options picked and any words of their own, or nothing. */
 export type QuestionAnswer = { choices: string[]; other?: string } | { skipped: true };
 
@@ -106,7 +93,7 @@ export interface SessionLink {
 }
 
 /** Where a dispatched task stands (note, section 4.12). */
-export type DispatchStatus = "queued" | "running" | "question" | "approval" | "device" | "done" | "failed";
+export type DispatchStatus = "queued" | "running" | "question" | "device" | "done" | "failed";
 
 /** One row of a dispatch card: a task and the session it went to. */
 export interface DispatchedTask {
@@ -133,7 +120,6 @@ export type Block =
   | { kind: "thinking"; id: string; seconds: number }
   /** A tool call; the block's id is the call's id. */
   | { kind: "tool"; id: string; call: ToolCall }
-  | { kind: "approval"; id: string; request: ApprovalRequest }
   | { kind: "question"; id: string; question: QuestionRequest }
   | { kind: "dispatch"; id: string; tasks: DispatchedTask[] }
   | { kind: "received"; id: string; text: string; from: SessionLink }
@@ -195,7 +181,6 @@ export interface Conversation {
 const CHAT_VIEW_KINDS: ReadonlySet<Block["kind"]> = new Set([
   "user",
   "message",
-  "approval",
   "question",
   "dispatch",
   "received",
@@ -209,7 +194,7 @@ const CHAT_VIEW_KINDS: ReadonlySet<Block["kind"]> = new Set([
 
 /**
  * The blocks to render for a view. Chat view keeps what a chat app shows:
- * both sides' messages, approvals, questions, dispatched and received tasks,
+ * both sides' messages, questions, dispatched and received tasks,
  * a few tips, and the rows that say where the path forks or was rewound. Full view shows everything, with runs of three or more tool calls
  * folded into a group.
  */
@@ -262,16 +247,13 @@ export function countByStatus(tasks: readonly DispatchedTask[]): Partial<Record<
 
 /**
  * What the character is doing in a session, which its avatar shows and the
- * sidebar names (note, sections 5 and 10). What waits on the user comes
- * first: an approval, then a question; then a device that is offline; then
- * a running turn.
+ * sidebar names (note, sections 5 and 10). A question waiting for the user comes
+ * first, then a device that is offline, then a running turn.
  */
-export type CharacterState = "idle" | "working" | "approval" | "question" | "device";
+export type CharacterState = "idle" | "working" | "question" | "device";
 
 export function characterState(conversation: Conversation): CharacterState {
   if (conversation.archived) return "idle";
-  const { blocks } = conversation;
-  if (blocks.some((block) => block.kind === "approval" && !block.request.decision)) return "approval";
   if (pendingQuestion(conversation)) return "question";
   if (conversation.waitsForDevice) return "device";
   if (conversation.activity) return "working";
