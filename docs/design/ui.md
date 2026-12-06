@@ -79,7 +79,7 @@ Each device remembers the choice. Defaults *(user, 2026-11-18)*: full view in th
 | Thinking | One collapsed line, "Thought for 12 s" | Hidden |
 | Tool call | One-line row (4.4) | Hidden; feeds the working indicator |
 | Several tool calls in a row | One collapsed row, "Used 4 tools · Web.Search, Web.Fetch…" | Hidden |
-| Question (the question tool) | Card with the question and its options, Something else, Answer, and Skip (4.13) | Same |
+| Question (the question tool) | Card in the question's form: options, a text box, two buttons, a confirmation, a scale, a time, or several at once (4.13) | Same |
 | Dispatch | Card listing the tasks handed out, the session each went to, and its live status (4.12) | Same |
 | Task received | Card where a dispatched task arrived: the task and the session it came from (4.12) | Same |
 | Memory written | Thin marker "Remembered: …" with View and Undo | Gray tip, on by default (a setting) |
@@ -170,14 +170,42 @@ The archive lists the summaries (the compacts folder, S3), newest first, with th
 
 ### 4.13 Questions
 
-*(user, 2026-11-19: the character can ask the user a question, as harnesses commonly do)* When the character needs the user to decide something before it goes on, it asks with the question tool, a core tool like message and finish (M5, M6), and the turn waits for the answer.
+*(user, 2026-11-19: the character can ask the user a question, as harnesses commonly do)* When the character needs the user to decide something before it goes on, it asks with the question tool (`ask`), a core tool like message and finish (M5, M6), and the turn waits for the answer.
 
-- A question is the question in the character's words, a few options, each with an optional line of detail, and whether the user may pick one or several. The user can always answer in their own words under Something else, or Skip; the character then goes on as it sees fit.
-- *(user, 2026-12-06)* **Confirmation.** A question can instead ask whether the character may go ahead with one action. It shows with the card the approval used to have: what the character wants to do and on which device, why it asks, and the action's arguments one click away. Asking is the character's choice, guided by the user's habits (4.5, product rule 11); the answer goes back to the character like any answer, and it acts on it, or not, itself.
-- It is asked in place, as a card in the conversation, never as a modal (principle 5), and it stays in chat view. Nothing is picked at first and no button takes the default focus, so a stray Enter answers nothing.
-- While a question waits, what the user sends from the composer is the answer, and the composer says so ("Answer Dafeiyu"); the message also appears as the user's bubble.
+**What every question has.**
+
+- It is asked in place, as a card in the conversation, never as a modal (principle 5), and it stays in chat view. The card's header is the question card's, a question mark and "Dafeiyu asks", then the question. Nothing is picked at first and no button takes the default focus, so a stray Enter answers nothing.
+- The question and its options are the character's words, in the user's language; the card's own buttons and hints are the app's, in both languages.
+- *(user, 2026-11-19)* The user can always answer in their own words, or Skip; the character then goes on as it sees fit. While a question waits, what the user sends from the composer is the answer, and the composer says so ("Answer Dafeiyu"); the message also appears as the user's bubble. A form is therefore how a question is shown, never a limit on what the user may say, and every form can also be answered by voice.
 - Once answered or skipped, the card shows the answer and nothing more can be picked.
-- A waiting question shows wherever the session's state shows: the sidebar's status line, "Waiting for your answer"; the row of a dispatched task; the avatar (section 10). The pet and notifications announce it.
+- A waiting question shows wherever the session's state shows: the sidebar's status line, "Waiting for your answer"; the row of a dispatched task; the avatar (section 10). The pet and notifications announce it, and answer the forms they can show.
+- The answer reaches the character as the tool's result, in English (M1), saying how the user answered: the option or options picked, the value chosen, their own words, or that they skipped.
+
+**Forms.** *(user, 2026-12-06: a question comes in several forms, among them options with Something else, a single input box, and a choice of two; and a confirmation that reuses the card the approval used to have)* The character picks the form that fits the question. The forms the user named are marked *(user)*; *proposal:* the other forms, every form's layout, labels, and behavior, and everything after the table are the agent's.
+
+| Form | When the character uses it | How it shows |
+|---|---|---|
+| Choice *(user)* | The user picks one of a few answers the character can name, or several of them | The question, then 2 to 6 options as rows, each a label with an optional line of detail and an optional small picture, such as a photo to choose from (a file of the session). A radio button for one, a checkbox for several, with the hint "Pick one" or "Pick any that apply". The last row is Something else, with a text box that picking it opens. Answer and Skip |
+| Text *(user)* | The answer can only be the user's own words | The question and a text box, one line or, when the character expects more, several, with an optional hint inside it in the character's words ("Type your answer" otherwise). Answer, enabled once something is typed, and Skip. Enter answers a one-line box; in a longer box Enter starts a new line and Ctrl+Enter (⌘↩ on macOS) answers |
+| Either *(user)* | One of exactly two answers, which the character names ("Saturday" or "Sunday", "Yes" or "No") | Two buttons of equal weight side by side, so that neither looks preferred; one click answers. Below them, "Something else…" opens a text box, and Skip |
+| Confirm *(user)* | Whether the character may go ahead with one action of its own, when it chooses to ask (4.5) | The card the approval used to have, under the question card's header (a question mark, not a shield): "Dafeiyu wants to book a bus ticket on Laptop", a line in the character's words on why it asks, and Show arguments, which reveals the tool call it means to make. Go ahead and Not now, with a checkbox before them, "Don't ask me about this again", and "Something else…" |
+| Scale | A rating or a feeling ("How tired are you today?") | A row of 5 buttons, or up to 11 for 0 to 10, numbered or, for a mood, faces from the icon set, with the character's words under the two ends ("Exhausted", "Full of energy"); one click answers. "Something else…" and Skip |
+| Time | A date, a time, or both ("When should I remind you?") | Up to four quick picks the character suggests, as chips that answer in one click ("Tonight 21:00", "Tomorrow 8:00"), and "Pick a time…", which opens the system's date and time picker, then Answer. "Something else…" and Skip. The answer carries the date and time with the user's time zone, as timers and routines need ([0004](0004-timers-monitors-and-routines.md)) |
+| Several | A few small, related questions at once ("Before I plan the trip…") | Up to 4 questions in one card, each with a short label above it and each in one of the forms above except Confirm and Several. One Answer for all, where a question left blank counts as skipped, and Skip all |
+
+**Labels**, with the question card's existing ones: "Dafeiyu asks" (大肥鱼想问你), Pick one (选一个), Pick any that apply (可以多选), Something else (其他), Your own answer (写下你的回答), Answer (回答), Skip (跳过); and new: Something else… (其他回答…), Type your answer (输入你的回答), Go ahead (可以), Not now (先别), Don't ask me about this again (以后这类事不用问我), Show arguments (查看参数), Hide arguments (收起参数), Pick a time… (选个时间…), Skip all (全部跳过). Confirm's title is the approval card's, "Dafeiyu wants to book a bus ticket on Laptop" (大肥鱼想在笔记本上订一张车票). An answered Confirm says "You said go ahead" (你同意了) or "You said not now" (你说先别), adding "and not to ask about this again" (并说以后这类事不用问) when the box was ticked.
+
+**Don't ask me about this again.** The ticked box goes to the character with the answer. The character decides whether to remember it, as a memory the user said (T10), which the user sees and can delete in Memory, and lets it guide when it asks next time. Nothing in the harness or the policy reads it (product rule 11).
+
+**On other surfaces.**
+
+- **The pet** (section 6): Either and Confirm show as the pet's small card, the one the approval used to have, with their two buttons and Details, which opens the session in the main window. Text is answered through the pet's input, which then says "Answer Dafeiyu". A Choice of one answer among up to three shows its options as buttons, and a Scale of 5 as its row. Every other form shows the question with Answer, which opens the main window.
+- **Notifications** (4.14): Either and Confirm carry their two buttons, and Text an inline reply, where the system supports them; the other forms open the session. Quiet hours hold a question back as they hold a message.
+- **The phone** (Stage 7): the same cards, full width, with the system's pickers.
+- **A device without a screen** (V2): the character says the question aloud. Options are read with their numbers, and the user answers by voice: an option's name or number, yes or no, a number on the scale, a time. Several is asked one question at a time. On a device with a button, a press may answer yes to Either or Confirm, as V2 decides.
+- The notice that names the device a shared session runs on also says how it can answer (a screen, the pet, voice only), so that the character picks a form that fits.
+
+**Choosing a form**, as the tool's description tells the model, in English (M1): ask only when the decision is the user's and memory does not already answer it; use Either or Confirm when the answer is one of two; Confirm only for an action of the character's own, and only when its judgment and the user's habits say this user would want to be asked (4.5); Text when no list of options would cover the answer; Several rather than a string of small questions one after another.
 
 ### 4.14 When NL is not in front
 
@@ -366,7 +394,7 @@ Avatars side by side never move in step. With reduced motion the ball keeps stil
 
 What the screens need from the harness and the gateway. The design note of the stage named settles each item.
 
-**Harness events** (Stage 3 unless noted): turn started and ended (done, stopped, failed); working text and thinking deltas; tool call started (id, tool, display summary), input deltas, progress, result, failure, cancellation; message started, deltas, and finished, with its expression and attachments; finish accepted or refused; question asked (its text, options, and whether several may be picked), answered, and skipped; user message queued and accepted; context usage; compact started and finished; the session moved to another checkpoint: a rewind, an edit, or another version shown (4.16); session idle (with the time it archives), ended, and archived. Stage 4: memory written (path, summary, source, device), notice received, organizing started and finished. Stage 5: tasks dispatched (each task's title and target session, and whether the session is new), a task's status changing, a task received, a task's result reported.
+**Harness events** (Stage 3 unless noted): turn started and ended (done, stopped, failed); working text and thinking deltas; tool call started (id, tool, display summary), input deltas, progress, result, failure, cancellation; message started, deltas, and finished, with its expression and attachments; finish accepted or refused; question asked (its form and what it holds, 4.13), answered (the answer and how it was given), and skipped; user message queued and accepted; context usage; compact started and finished; the session moved to another checkpoint: a rewind, an edit, or another version shown (4.16); session idle (with the time it archives), ended, and archived. Stage 4: memory written (path, summary, source, device), notice received, organizing started and finished. Stage 5: tasks dispatched (each task's title and target session, and whether the session is new), a task's status changing, a task received, a task's result reported.
 
 **Harness commands:** send a user message with attachments, cutting in at the next step or queued until the turn ends, or answering the question that waits; stop; answer or skip a question; start a shared or a device session; end a session; compact now; rename a session; set whether a session accepts tasks; set the idle time; carry on from a summary, an archived session's or one made now from a live session, and branch a session (4.15); send a message with a quote; rewind to before a block, edit a user message (a rewind and a send), and show another version where the conversation forks (4.16); list the live sessions of every device, with their kind, device, status, and idle deadline; list the archive; open an archived session read-only; route the pet's input to this device's current session.
 

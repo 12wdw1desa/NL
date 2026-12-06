@@ -160,7 +160,7 @@ Every session of the main agent has the same core tools on every node and provid
 | Tool | What it does | Decided |
 |---|---|---|
 | `message` | The only way to speak to the user; streams into a bubble (M5) | User, 2026-11-18 |
-| `ask` | Asks the user a question with options and waits; the user may answer in their own words or skip (UI 4.13) | User, 2026-11-19 |
+| `ask` | Asks the user a question and waits, in one of several forms: options with Something else, a text box, a choice of two, a confirmation the character chooses to ask, and more; the user may always answer in their own words or skip (UI 4.13) | User, 2026-11-19 and 2026-12-06 |
 | `finish` | The only way to end a turn; a silent turn must say so in an argument (M5) | User, 2026-11-18 |
 | `read`, `write`, `edit` | Read, create, and edit files: this node's, the shared file system's under `/memory/`, and the read-only `/compacts/`, and the session's output files | User, 2026-11-18 |
 | `glob`, `grep` | Find files by path pattern; search file contents | User, 2026-11-18 |
