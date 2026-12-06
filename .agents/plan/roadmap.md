@@ -105,7 +105,7 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 **Goal:** A signed-in person chats with the character in the main window while the pet reacts, and can stop and come back to the conversation.
 
 **Build:**
-- The modules of [0003](../../docs/design/0003-modules-entries-and-context-tools.md): the NL model protocol in `nl-proto`, the link (`nl-link`), the loop (`nl-core`), and the harness (`nl-harness`), none tied to a runtime or operating system (E1, P2, P6). The loop is event-driven and interruptible (P7) and able to call tools from the start, with only built-in tools for now.
+- The modules of [0003](../../docs/design/0003-modules-entries-and-context-tools.md): the NL model protocol and the harness protocol in `nl-proto`, the link (`nl-link`), the loop (`nl-core`), and the harness (`nl-harness`), none tied to a runtime or operating system (E1, P2, P6). The loop is event-driven and interruptible (P7) and able to call tools from the start, with only built-in tools for now.
 - The prompt layout (M1 to M3) and the session record as local, append-only JSONL with its history flag (S2, S9); a checkpoint at every step, with rewinding, editing, versions, and branches over the record (M2; user, 2026-11-19; [distributed-design](../memory/distributed-design.md)); replay from the record (E3).
 - A scripted fake model behind the gateway's model protocol (E2, E5); the DeepSeek adapter is in the gateway (Stage 2). The spike "provider cache" runs first.
 - Compaction at the compaction threshold, as a fork (M4, S5), and the output threshold below it (M7); the `mark` and `compact` tools and the four framings of summaries (user, 2026-12-05; 0003, section 4).
@@ -162,8 +162,8 @@ Each stage ends in something a person can use and CI can check. Nothing here nee
 **Build:**
 - Toolsets in NL's format and MCP servers used directly, found with tool_search and called through use_tool (M6, [tool-system](../memory/tool-system.md)), under a permission policy (T7), with tool output marked untrusted (T6, T10). The skill that turns an MCP server into an NL toolset, and the tool finder preset agent. The tools screen wired.
 - Whether and how local tool processes are confined, settled in this stage's design note. The permission policy is required either way. The candidates are what agent harnesses already use: operating-system sandboxing on a desktop and containers on a server (T8).
-- Routines as data: an event or a schedule leads to a prompt; proposed in [0004](../../docs/design/0004-timers-monitors-and-routines.md) with session timers and monitors (user, 2026-12-06). Proactive contact with quiet hours, a frequency limit, and a spending limit (product rule 4, E7). A routine runs once per account even when several nodes are running.
-- Remote capabilities (S8, P3): the capability registry at the gateway, remote tool calls, and tasks as remote sub-agents, all routed through the gateway. The nodes screen wired.
+- Routines (定时任务) with schedule and webhook triggers, cloud monitors (云监视任务) on monitor nodes, and session timers and monitors, as approved in [0004](../../docs/design/0004-timers-monitors-and-routines.md) (user, 2026-12-06). Proactive contact with quiet hours, a frequency limit, and a spending limit (product rule 4, E7). A routine runs once per account even when several nodes are running.
+- Remote capabilities (S8, P3): the capability registry at the gateway, remote tool calls, tasks as remote sub-agents, and remote environments such as a temporary Linux environment allocated on demand for a development task (user, 2026-12-06; placing them in this stage is the agent's proposal), all routed through the gateway. The nodes screen wired.
 
 **Not yet:** a registry or marketplace; third-party code loaded into the node process; direct routes between nodes (Stage 8).
 
@@ -265,7 +265,7 @@ This track depends on hardware. It runs beside the main line whenever hardware a
 
 **Build:**
 - The board is chosen when this step starts (user decision, 2026-11-16). The spike "device harness" runs first on that board.
-- The device as an entry (user, 2026-12-05; P2, P6; 0003): `nl-link` on the device enrolls with a pairing code, signs in, and streams voice up and messages, speech, and cues down. It runs no harness and keeps no session record; its sessions run elsewhere, in the gateway by the proposal in 0003.
+- The device runs the loop (user, 2026-12-06; P2, P6; 0003): `nl-link` and `nl-core` on the device; it enrolls with a pairing code, signs in, and streams voice up and messages, speech, and cues down. Its harness is at the gateway, which keeps its session records; the device keeps none.
 - Firmware as a thin shell (E1): Wi-Fi provisioning, wake word, capture and playback, cues on an LED or a screen, signed updates with rollback (T8). Full-duplex voice with barge-in on boards that have an echo reference; push-to-talk or half-duplex on the others (P3).
 - One voice at a time when several nodes hear the same utterance (product rule 2).
 - Device affordances: the device's typed properties, commands, and events, with safe ranges enforced on the device (T7), offered as tools locally and, once Stage 5 is done, to the user's other nodes (S8).

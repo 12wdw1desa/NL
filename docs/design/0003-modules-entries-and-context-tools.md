@@ -1,14 +1,14 @@
-# Modules, microcontroller entries, and the context tools
+# Modules, microcontrollers, and the context tools
 
-**Status: proposed, 2026-12-05.** Sections 1 to 3 record what the user decided on 2026-12-05 and how the agent proposes to cut the code along those lines; section 4 records two tools the user designed. Items marked *proposal* are the agent's and wait for the user. The rules this changes (P2, P6, E1, E5, S2, S5, M6) were amended in [architecture-invariants](../../.agents/memory/architecture-invariants.md) the same day.
-
-**Rejected in part by the user on 2026-12-06.** Sections 1 to 3, and the V2 line of section 6, are wrong and are being rewritten: a microcontroller runs the agent loop; the loop is not a function that runs one turn; and an entry calls the distributed gateway, so its turns do not run in the gateway and no server node is needed for them. The same day the user settled 4.4, the 32K floor of 4.6, and the framing of a compaction the user asks for (4.3); section 7 lists what is still open.
+**Status: proposed, 2026-12-05; rewritten 2026-12-06.** Sections 1 and 4 record what the user decided; sections 2 and 3 are the agent's proposal for cutting the code along those lines, rewritten on 2026-12-06 after the user rejected the first version, which had a microcontroller run no loop and the gateway run its turns. Items marked *proposal* are the agent's and wait for the user; section 7 lists them. The rules this changes (P2, P6, E1, E5, S2, S5, S7, S8, M6) are amended in [architecture-invariants](../../.agents/memory/architecture-invariants.md).
 
 ## 1. What the user decided
 
 - **The gateway's service core makes the model requests.** It speaks every upstream protocol (DeepSeek first, others as they are added), holds the keys, enforces the limits, and keeps each session's last request. Nodes speak one NL protocol to the gateway and know no provider. *Why:* upstream protocols differ, and a device that is hard to update should never need new firmware because a provider changed.
-- **A microcontroller is an entry, not a node that runs the harness.** It has no room for sessions or files and very little processing power. It signs in, carries the user's voice or text up and the character's messages and cues down, and offers what it has (speaker, screen, LEDs, sensors, actuators) as remote tools. Its sessions' records live at the gateway, and its turns run elsewhere. Everything on it must be sized for very weak hardware.
-- **The agent loop and the distributed part are kept very light.** The harness, everything else (sessions, compaction, memory, the tool system), is a separate module above them.
+- **Every end runs the agent loop, a microcontroller included** *(user, 2026-12-06)*. The loop is a session's agent loop, the same on every end: it waits for the user's input, notices, and wakes, runs the steps of a turn until `finish`, and waits again. It is not a function that runs one turn.
+- **The loop and the distributed part are kept very light** *(user, 2026-12-05)*, since they run on a microcontroller too. The harness, everything else (sessions, compaction, memory, the tool system), is a separate module above them.
+- **A microcontroller's harness is in the cloud** *(user, 2026-12-06)*. It has neither the memory nor the storage for sessions or files, so its sessions' JSONL, their compaction, its memory, and the tool catalog are all at the gateway. Because the JSONL is at the gateway, the request is made there: the device's loop sends what is new, and the gateway appends it to the JSONL and sends the model request. The device keeps no transcript, no tool outputs, and no files.
+- **Distributed means using what other nodes have** *(user, 2026-12-06)*: calling remote tools, handing work to remote sub-agents, and using remote environments, such as a temporary Linux environment allocated on demand for a development task. Every node uses it; it was always part of the design, not something added for microcontrollers (S8).
 - **The shared file system is a module of its own.**
 - **Two context tools**, `mark` and `compact`, described in section 4.
 
@@ -16,25 +16,29 @@
 
 | Module | Crate | Runs on | What it holds |
 |---|---|---|---|
-| Contracts | `nl-proto` (exists) | Everywhere | The messages between the ends (P1), including the NL model protocol of section 3 |
-| Link | `nl-link` (new) | Everywhere, microcontrollers included; `no_std` with `alloc` | The node's side of the gateway connection: credential and refresh (0002), connect and reconnect, heartbeat, a stream of input up and messages and cues down, incoming remote tool calls handed to the node's own handlers, enrollment events and notices received. Bounded buffers and no per-message allocation growth |
-| Loop | `nl-core` (new) | Wherever a harness runs: desktop, phone, server nodes, and the gateway for entries | One turn: build the request from the history it is given, stream the response, route tool calls (core, local, remote), enforce the message, ask, and finish rules (M5), interrupts (P7), cues (P8). No I/O, no async runtime, no operating system (E1); kept small because the gateway runs one loop per active entry session |
+| Contracts | `nl-proto` (exists) | Everywhere | The messages between the ends (P1), including the NL model protocol and the harness protocol of section 3 |
+| Link | `nl-link` (new) | Every end, microcontrollers included; `no_std` with `alloc` | The node's side of the gateway connection: credential and refresh (0002), connect and reconnect, heartbeat, streams up and down, enrollment events and notices received. The distributed part goes through it: the node's calls to remote tools, sub-agents, and environments go out, and calls to the node's own tools come in. Bounded buffers and no per-message allocation growth |
+| Loop | `nl-core` (new) | Every end: desktop, phone, server nodes, microcontrollers; `no_std` with `alloc` | A session's agent loop (section 1): waits for input, notices, and wakes; runs a turn's steps until `finish`; routes each tool call to the harness, to the node's own handlers, or to a remote node; enforces the message, ask, and finish rules (M5), interrupts (P7), and cues (P8). It reaches the harness through one interface, served by the local harness on a desktop and by the gateway for a microcontroller (section 3). No I/O, no async runtime, no operating system (E1); bounded memory |
 | Shared file system | `nl-fs` (new) | Client on every harness node; store in the gateway | Paths and their rules (`/memory/`, the read-only `/compacts/`), versioned writes (a write names the version it read), the node's cache, and the gateway's store. *Proposal:* the store is in PostgreSQL, since memory files and compacts are small text and one database backup then covers them; Stage 4 settles it |
-| Harness | `nl-harness` (new) | Desktop, phone, server nodes, the gateway for entries; never a microcontroller | Sessions: the JSONL tree, checkpoints, rewinding, branches (M2, M3), shared and device sessions, idle archiving, dispatched tasks; the context: snapshot, notices, compaction of every kind (section 4), forks (M4), the output threshold and output files (M7); memory; the tool system (catalog, `tool_search`, `use_tool`, toolsets, MCP) |
-| Gateway | `nl-gateway` (exists) | The server | The service core: the model protocol to every upstream, the vault, limits, last requests; accounts and sign-in (0002); the shared file system's store; notices; remote call routing; shared sessions' JSONL; the harness for entries (section 3); the host CLI |
-| Shells | `apps/desktop`, `nl-node`, `firmware/esp32` | Their platform | Desktop and server node: link, loop, file system client, harness. Firmware: link, audio, cues, its affordances; nothing else |
+| Harness | `nl-harness` (new) | Desktop, phone, server nodes, and the gateway for microcontrollers' sessions | Sessions: the JSONL tree, checkpoints, rewinding, branches (M2, M3), shared and device sessions, idle archiving, dispatched tasks; the context: snapshot, notices, compaction of every kind (section 4), forks (M4), the output threshold and output files (M7); memory; the tool system (catalog, `tool_search`, `use_tool`, toolsets, MCP) |
+| Gateway | `nl-gateway` (exists) | The server | The service core: the model protocol to every upstream, the vault, limits, last requests; accounts and sign-in (0002); the shared file system's store; notices; remote call routing (tools, sub-agents, environments); shared sessions' JSONL; the harness for microcontrollers' sessions (section 3); the host CLI |
+| Shells | `apps/desktop`, `nl-node`, `firmware/esp32` | Their platform | Desktop and server node: link, loop, file system client, harness. Firmware: link, loop, audio, cues, its affordances; its harness is at the gateway |
 
 `nl-assets` (pack validation) and `nl-transport` (direct routes, Stage 8) are unchanged. The phone (Stage 7) is a harness node like the desktop.
 
-Dependencies point one way: `nl-harness` uses `nl-core`, `nl-fs`, and `nl-link`; `nl-core` uses only `nl-proto` types; `nl-link` uses `nl-proto`. Nothing below the harness knows about sessions, and nothing in the link knows about the loop, so the firmware links the link alone.
+Dependencies point one way: `nl-harness` uses `nl-core`, `nl-fs`, and `nl-link`; `nl-core` uses only `nl-proto` types, the harness interface among them; `nl-link` uses `nl-proto`. Nothing below the harness knows how sessions are stored, and nothing in the link knows about the loop, so the firmware links the link and the loop and nothing more.
 
-## 3. Requests and entries
+## 3. Requests, and a microcontroller's harness at the gateway
 
 **The NL model protocol.** A node sends the gateway a request in NL's own form: the messages, the tool definitions, and the binding it wants (a name the operator configured, never a URL or a provider's model id). The gateway's adapter for that binding turns it into the upstream request and turns the upstream stream back into NL events: thinking deltas, working text deltas, tool call starts and argument deltas, usage, and the stop reason. Two rules keep the prefix cache working (M2): the translation is deterministic, so the same NL request always produces the same upstream bytes, and an adapter appends, never reorders. The gateway records each session's last request from this form (S5). The provider-cache spike measures it through the gateway.
 
-**Where an entry's turns run.** *Proposal:* in the gateway, which embeds `nl-harness` and `nl-core` and runs one loop per active entry session. A microcontroller's session is then a session like any other whose record the gateway keeps, as it keeps a shared session's (S2), and the device is complete on its own with only a gateway account (S7). Its "this device" tools are its affordances, offered through `nl-link` and called as remote tools. The other choice is to require a server node (`nl-node`) to host entry sessions; it keeps the gateway smaller but adds a deployable part that every device owner must run. The gateway's share of the small-server budget is measured with entry sessions running.
+**The harness protocol.** *Proposal.* The loop reaches the harness through one interface (section 2). On a desktop or a server node the harness is in the same process; for a microcontroller it is the gateway's, which embeds `nl-harness`, and the interface is carried over `nl-link`:
 
-**What the entry does.** Wake word, capture and playback, speech streamed up and synthesized speech or text streamed down, cues rendered on what it has, its affordances executed within its own safe ranges (T7), signed updates (T8, P5). Recognition and synthesis go through the gateway like model requests. The entry keeps no transcript, no tool outputs, and no files.
+- Each step, the device's loop sends what is new: the user's input, and the results of the tool calls it ran. The gateway appends it to the session's JSONL, builds the request from the JSONL (M2), sends it, and streams the model's events back to the device. *(user, 2026-12-06: the JSONL is at the gateway, so the request is made there.)*
+- The loop handles `message`, `ask`, and `finish` itself (M5). It sends the other core tools (files, web, `mark`, `compact`, `tool_search`, `use_tool`) to the harness at the gateway, runs its own affordances on the device within their safe ranges (T7), and calls other nodes' tools remotely (S8).
+- A microcontroller's session is then a session like any other whose record the gateway keeps, as it keeps a shared session's (S2), and the device is complete with only a gateway account (S7). The gateway's share of the small-server budget is measured with microcontrollers' sessions open.
+
+**What else the device does.** Wake word, capture and playback, speech streamed up and synthesized speech or text streamed down, cues rendered on what it has, its affordances executed within its own safe ranges (T7), signed updates (T8, P5). Recognition and synthesis go through the gateway like model requests.
 
 ## 4. The context tools
 
@@ -89,7 +93,7 @@ The framings and instructions are English text in the harness (M1), each with a 
 **When the harness rebuilds.** Only between steps, before the next request, and only when there is a marked stretch to drop:
 
 - **The context reaches the compaction threshold (4.7), that is, it is full.** The harness rebuilds first, which needs no model call. Only if the context is still above the threshold does it autocompact.
-- **The cache is already cold.** When the time since the session's last request exceeds the provider's cache lifetime (measured by the provider-cache spike), the next request misses entirely anyway, so a rebuild then costs nothing extra and makes every later request smaller. This is what lets a session with a short unmarked tail outlive its cache instead of being archived (4.6).
+- **The cache is already cold.** When the time since the session's last request exceeds the cache lifetime (4.7), the next request misses entirely anyway, so a rebuild then costs nothing extra and makes every later request smaller. This is what lets a session with a short unmarked tail outlive its cache instead of being archived (4.6).
 - **`compact` and archiving** start a new prefix anyway (4.2, 4.3); the rebuilt layout below carries over into it.
 
 **The layout after a rebuild**, in order, from least to most often changed:
@@ -118,7 +122,7 @@ The numbers are starting points; Stage 3 measures them against the real provider
 *(user, 2026-12-05)* Auto archiving ([UI note](ui.md), 4.11) used to archive every idle session 5 minutes before its prompt cache expired. Archiving exists because carrying on a long conversation without the cache is expensive; a conversation that is not long costs little to read again uncached. So Auto now archives before the cache expires only when the **unmarked tail** is long: the context from the session's last mark (or its last compact, or its start, whichever is latest) to its last message.
 
 - Idle means no running turn, task, approval, or question, so the tail does not grow while the session waits, and the harness decides when the session goes idle.
-- **Tail above the archiving threshold:** archive before the cache expires (5 minutes before a stated lifetime, or before the safe idle time the gateway learned, 4.7), while the summarizing fork still hits the cache.
+- **Tail above the archiving threshold:** archive before the cache expires (5 minutes before the cache lifetime, 4.7), while the summarizing fork still hits the cache.
 - **Tail at or below it:** let the cache expire. If the user comes back, the next request pays for one uncached read of the fixed start, the summaries, and the tail, and the cold-cache rebuild (4.4) drops the marked stretches at the same time. If nobody comes back, the session archives after 3 days, as a plain tidy-up; the archive summary is then made without the cache, which is cheap because the tail is short and the marked stretches are already summarized.
 - The rule counts the tail only. The marked stretches before it already have summaries and leave the context at the next rebuild, and the summaries and the index are bounded (4.4).
 - A number of minutes the user chose in Settings is kept as it is; only Auto follows this rule.
@@ -139,8 +143,9 @@ The numbers are starting points; Stage 3 measures them against the real provider
 | Context length | The user, in Settings > Sessions; by default the model's window, with 128K, 256K, 512K, and 1M offered up to it | How large a session's context may grow |
 | Compaction threshold (S5, M7) | Follows the context length: a margin below it, enough for the summarizing fork's output and one more step (Stage 3 fixes the margin) | The context is full: the harness first drops the marked stretches (4.4), and autocompacts only if that is not enough. The output threshold lies below it |
 | Archiving threshold (4.6) | The user, in Settings > Sessions; 128K by default, at most the context length and at least a floor | How long the unmarked tail of an idle session must be for Auto to archive it before its cache expires |
+| Cache lifetime (4.6) | The user, in Settings > Sessions; 3 days by default *(user, 2026-12-06)* | When Auto counts a session's cache as expired, and when a rebuild costs nothing extra (4.4) |
 
-**When the cache will expire.** *Proposal.* DeepSeek states no lifetime, so "before the cache expires" (4.6) needs an estimate. The gateway sees every request and its hit and miss counts, so it learns, per binding, the longest idle gap after which the first request still hit the cache almost entirely, and serves that as the binding's safe idle time. Until it has seen enough, it uses one hour. Where a provider states a lifetime (Anthropic's five minutes or one hour), the stated one is used.
+**When the cache will expire.** *(user, 2026-12-06)* DeepSeek states no lifetime, so the time Auto counts on (4.6) is the cache lifetime in the table above, a setting the user sets, 3 days by default. NL does not estimate it.
 
 **Other rules that keep the cache hit:**
 
@@ -167,19 +172,20 @@ Every session of the main agent has the same core tools on every node and provid
 
 Open: whether dispatching tasks to other sessions (UI 4.12) is a core tool or a toolset (UI open question 11).
 
-Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolsets (for example shell, device, audio); other nodes' toolsets while they are online, an entry's affordances among them; installed NL toolsets; MCP servers. The tool finder, a preset agent, has catalog tools of its own (list categories, toolsets, and tools; search; read definitions) and returns recommendations through `finish`. Forks and tasks, which cannot call `message`, return their result through `finish` (*proposal*, [tool-system](../../.agents/memory/tool-system.md)). Memory needs no tools of its own: memory is files.
+Behind `tool_search` and `use_tool`, in the catalog: the node's built-in toolsets (for example shell, device, audio); other nodes' toolsets while they are online, a microcontroller's affordances among them; installed NL toolsets; MCP servers. The tool finder, a preset agent, has catalog tools of its own (list categories, toolsets, and tools; search; read definitions) and returns recommendations through `finish`. Forks and tasks, which cannot call `message`, return their result through `finish` (*proposal*, [tool-system](../../.agents/memory/tool-system.md)). Memory needs no tools of its own: memory is files.
 
 ## 6. What changes in the plan
 
 - Stage 2: the model proxy is the gateway's service core with its adapters (DeepSeek and a fake), speaking the NL model protocol to nodes.
-- Stage 3: `nl-proto` gains the model protocol; `nl-link`, `nl-core`, and `nl-harness` are built, with `mark` and `compact` among the core tools; the command-line and desktop shells use them.
+- Stage 3: `nl-proto` gains the model protocol and the harness protocol; `nl-link`, `nl-core`, and `nl-harness` are built, with `mark` and `compact` among the core tools; the command-line and desktop shells use them.
 - Stage 4: `nl-fs` and the gateway's store.
-- V2: the device is an entry built on `nl-link`; the gateway runs its sessions.
+- Stage 5: remote environments, beside remote tools and tasks (S8); placing them in Stage 5 is the agent's proposal.
+- V2: the device runs `nl-core` on `nl-link`, and its harness is at the gateway.
 
 ## 7. For approval
 
-The user's answers of 2026-12-06:
+Settled by the user on 2026-12-06: when marked stretches are dropped and how many summaries stay in full (4.4); the archiving threshold's floor of 32K (4.6); a compaction the user asks for uses the compact framing (4.3); the cache lifetime is the user's setting, 3 days by default (4.7). Still waiting for the user:
 
-- **Rejected:** the module cut of section 2 and an entry's turns running in the gateway (section 3). Rewritten once the user has confirmed what the loop holds and what a microcontroller borrows from the gateway.
-- **Settled:** when marked stretches are dropped and how many summaries stay in full (4.4); the archiving threshold's floor of 32K (4.6); a compaction the user asks for uses the compact framing (4.3).
-- **Open:** the safe idle time the gateway learns (4.7). The user answered "three days, a time the user sets, not NL's to work out"; which setting that is waits for the user. Also open: that a session the user ends, or one the gateway compacts for a node that went away, uses the archive framing (4.3).
+1. The rewritten module cut (section 2): the loop and the link on every end, microcontrollers included; the harness in the same process on a desktop and at the gateway for a microcontroller, behind one interface.
+2. The harness protocol (section 3): the device sends what is new each step and the gateway builds the request; the loop handles `message`, `ask`, and `finish`, and the gateway serves the other core tools.
+3. That a session the user ends, or one the gateway compacts for a node that went away, uses the archive framing (4.3).
