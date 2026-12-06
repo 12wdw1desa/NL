@@ -21,7 +21,7 @@ Execution is distributed and memory is central. Every node runs the harness and 
 | The last request of each session | The gateway | Kept automatically as requests pass through the model proxy |
 | Node capabilities | On each node, listed at the gateway | Called remotely as a tool call or as a task |
 | Routines: their schedules, webhook intake, and firing | The gateway (user, 2026-12-06) | Outside events reach it only as webhooks; the gateway itself never watches a source ([docs/design/0004](../../docs/design/0004-timers-monitors-and-routines.md)) |
-| Cloud monitors (云监视器): any program, usually written by the agent and used like Claude Code's `Monitor`, that watches something for routines | Monitor nodes, in a sandbox per monitor: shared ones the operator runs, and the account's own nodes (user, 2026-12-06) | They report to the gateway by webhook, and are metered so that an operator can price them |
+| Cloud monitors (云监视器): any program, usually written by the agent and used like Claude Code's `Monitor`, that watches something for routines | Monitor nodes, in a sandbox per monitor: shared ones the operator runs, and the account's own nodes (user, 2026-12-06) | They report to the gateway by webhook, and are metered by what they actually use (processor time, memory held, traffic, starts, events), so that an operator can price them and a monitor's frequency follows its need |
 
 ## The flows
 
