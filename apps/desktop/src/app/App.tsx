@@ -27,16 +27,41 @@ import { SessionSettings } from "../conversation/SessionSettings";
 import { sessionMenu } from "../conversation/sessionMenu";
 import { DetailPanel } from "../detail/DetailPanel";
 import { I18nProvider, useI18n } from "../i18n/I18n";
-import { answerPet, followPet, petSay, publishCue, publishPrefs, setPetShown } from "../pet/channel";
+import {
+  answerMenu,
+  answerPet,
+  clickThrough,
+  followMenu,
+  followPet,
+  followPetRequests,
+  menuActions,
+  petSay,
+  publishCue,
+  publishMenuState,
+  publishPrefs,
+  publishStatus,
+  setPetShown,
+  setPetSize,
+} from "../pet/channel";
+import { loadPrefs, savePrefs, type MorePrefs } from "../settings/prefs";
+import { autostartEnabled, setAutostart } from "./native";
+import { isQuiet } from "./quiet";
 import { deliveryFor, watchMessages } from "./background";
 import { loadNotify, notify, saveNotify } from "./notify";
-import { loadPetPrefs, savePetPrefs, type PetPrefs } from "../pet/look";
+import { PET_SCALES, loadPetPrefs, savePetPrefs, type PetPrefs } from "../pet/look";
 import { parseIdleLimit, type IdleLimit } from "../conversation/idleLimit";
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { Sidebar, type Screen } from "../sidebar/Sidebar";
 import { applyCustomCss, useAppearance } from "./appearance";
 import { customThemes, openCustomThemesFolder, syncCaption, watchTitlebar, type CustomThemes } from "./native";
 import { ScreenTitle, TitleBar } from "./TitleBar";
+import { CharacterScreen } from "../screens/CharacterScreen";
+import { demoData } from "../screens/demo";
+import { DevicesScreen } from "../screens/DevicesScreen";
+import { FirstRun } from "../screens/FirstRun";
+import { MemoryScreen } from "../screens/MemoryScreen";
+import { ToolsScreen } from "../screens/ToolsScreen";
+import { UsageScreen } from "../screens/UsageScreen";
 import styles from "./App.module.css";
 
 export function App() {
@@ -48,6 +73,9 @@ export function App() {
     </I18nProvider>
   );
 }
+
+/** Where the first run's completion is kept. */
+const FIRST_RUN_KEY = "nl.firstRun";
 
 /** Where the idle time is kept. */
 const IDLE_LIMIT_KEY = "nl.idleLimit";
@@ -72,11 +100,18 @@ function MainWindow() {
   const [selected, setSelected] = useState("errands");
   const [sidebarOpen, setSidebarOpen] = useState(() => (globalThis.innerWidth ?? MEDIUM_WIDTH) >= MEDIUM_WIDTH);
   // Full view is the desktop default (note, section 4.1).
-  const [view, setView] = useState<View>("full");
+  const [prefs, setPrefs] = useState(loadPrefs);
+  const [view, setView] = useState<View>(() => prefs.defaultView);
   const [developerDetails, setDeveloperDetails] = useState(false);
+  // What Settings shows of the native side; null until read, or outside the desktop app.
+  const [autostart, setAutostartState] = useState<boolean | null>(null);
+  const [petClickThrough, setPetClickThrough] = useState(false);
   const [detail, setDetail] = useState<{ open: boolean; pinned: boolean; call?: ToolCall }>({ open: false, pinned: false });
   // The session whose settings dialog is open.
   const [settingsFor, setSettingsFor] = useState<string>();
+  // The first-run walkthrough shows once on this device, and again from Settings > Account > Sign out.
+  const [firstRun, setFirstRun] = useState(() => globalThis.localStorage?.getItem(FIRST_RUN_KEY) !== "done");
+  const demo = demoData(locale);
   const conversation = useSyncExternalStore(source.subscribe, () => source.conversation(selected));
   const devices = useSyncExternalStore(source.subscribe, source.devices);
   const self = devices.find((device) => device.self);
@@ -120,6 +155,7 @@ function MainWindow() {
   // The pet is shown unless the user hid it. Its own menu can hide it too,
   // and can ask for Settings (src-tauri/src/pet.rs).
   useEffect(() => setPetShown(pet.shown), []);
+  useEffect(() => setPetSize(PET_SCALES[pet.size]), []);
   useEffect(
     () =>
       followPet(
@@ -132,12 +168,13 @@ function MainWindow() {
 
   // A message that arrives while this window is not in front also shows
   // beside the pet, or as a system notification (note, section 4.14).
-  const delivery = useRef({ petShown: pet.shown, notifications: notifyMessages });
-  delivery.current = { petShown: pet.shown, notifications: notifyMessages };
+  const delivery = useRef({ petShown: pet.shown, notifications: notifyMessages, quietHours: prefs.quietHours });
+  delivery.current = { petShown: pet.shown, notifications: notifyMessages, quietHours: prefs.quietHours };
   useEffect(
     () =>
       watchMessages(source, (arrival) => {
-        const where = deliveryFor({ focused: document.hasFocus(), ...delivery.current });
+        const { quietHours, ...state } = delivery.current;
+        const where = deliveryFor({ focused: document.hasFocus(), quiet: isQuiet(new Date(), quietHours), ...state });
         if (where === "pet") petSay(arrival.id, arrival.text);
         if (where === "notification") void notify(source.conversation(arrival.session)?.character.name ?? t.app.name, arrival.text);
       }),
@@ -149,6 +186,51 @@ function MainWindow() {
   };
   const petCue = conversation ? characterState(conversation) : "idle";
   useEffect(() => publishCue(petCue), [petCue]);
+
+  // Beside the pet: what the character is doing, and an approval waiting in
+  // the session it follows (note, section 6).
+  useEffect(() => {
+    const pending = conversation?.blocks.find((block) => block.kind === "approval" && !block.request.decision);
+    publishStatus({
+      activity: petCue === "working" ? (conversation?.activity?.text ?? null) : null,
+      approval:
+        conversation && pending?.kind === "approval"
+          ? { session: conversation.id, id: pending.request.id, action: pending.request.action, name: conversation.character.name }
+          : null,
+    });
+  }, [conversation, petCue]);
+
+  // What is said to the pet goes to this device's most recently active
+  // session, or a new device session, which this window then shows too, so
+  // that the pet and the window follow the same session (note, section 6).
+  const petRequests = useRef({ send: (_: string) => {}, answer: (_: string, __: string, ___: "allowed" | "denied") => {} });
+  useEffect(
+    () =>
+      followPetRequests({
+        send: (text) => petRequests.current.send(text),
+        answer: (session, id, decision) => petRequests.current.answer(session, id, decision),
+      }),
+    [],
+  );
+
+  // The pet's menu (src/menu) lists the sessions the pet can follow, this
+  // device's and the shared ones, and acts through this window.
+  const list = useSyncExternalStore(source.subscribe, source.list);
+  useEffect(() => answerMenu(), []);
+  useEffect(() => {
+    const sessions = list.filter((item) => item.kind === "shared" || item.deviceId === self?.id);
+    publishMenuState({ sessions, followed: screen === "session" ? selected : null });
+  }, [list, self?.id, screen, selected]);
+  const menuRequests = useRef({ newSession: (_: SessionKind) => {}, openSession: (_: string) => {}, setPetPrefs: (_: PetPrefs) => {} });
+  useEffect(
+    () =>
+      followMenu({
+        newSession: (kind) => menuRequests.current.newSession(kind),
+        openSession: (id) => menuRequests.current.openSession(id),
+        setPetPrefs: (prefs) => menuRequests.current.setPetPrefs(prefs),
+      }),
+    [],
+  );
 
   // An agent may install an avatar at any time, so the list is read again
   // whenever Settings opens and whenever the window comes back to the front.
@@ -165,7 +247,17 @@ function MainWindow() {
     setPet(next);
     publishPrefs(next);
     if (next.shown !== pet.shown) setPetShown(next.shown);
+    if (next.size !== pet.size) setPetSize(PET_SCALES[next.size]);
   };
+  const changePrefs = (next: MorePrefs) => {
+    savePrefs(next);
+    setPrefs(next);
+  };
+  useEffect(() => {
+    if (screen !== "settings") return;
+    autostartEnabled().then(setAutostartState, () => setAutostartState(null));
+    clickThrough().then(setPetClickThrough, () => {});
+  }, [screen]);
 
   const openSession = (id: string) => {
     setScreen("session");
@@ -173,6 +265,16 @@ function MainWindow() {
     if (!detail.pinned) setDetail({ ...detail, open: false, call: undefined });
   };
   const newSession = (kind: SessionKind) => openSession(source.start(kind));
+  menuRequests.current = { newSession, openSession, setPetPrefs: changePet };
+  petRequests.current = {
+    send: (text) => {
+      const mine = list.find((item) => item.kind === "device" && item.deviceId === self?.id);
+      const id = mine?.id ?? source.start("device");
+      source.send(id, text);
+      openSession(id);
+    },
+    answer: (session, id, decision) => source.answer(session, id, decision),
+  };
 
   const menuFor = (id: string) => sessionMenu(source, t, id, { open: openSession, settings: setSettingsFor });
   const settingsSession = settingsFor === undefined ? undefined : source.conversation(settingsFor);
@@ -183,6 +285,7 @@ function MainWindow() {
 
   const screenTitles: Record<Exclude<Screen, "session">, string> = {
     archive: t.archive.title,
+    character: t.screens.character.title,
     memory: t.sidebar.memory,
     tools: t.sidebar.tools,
     devices: t.sidebar.devicesScreen,
@@ -207,6 +310,21 @@ function MainWindow() {
     case "archive":
       main = <ArchiveScreen source={source} onOpenSession={openSession} menuFor={menuFor} />;
       break;
+    case "character":
+      main = <CharacterScreen key={locale} packs={demo.packs} />;
+      break;
+    case "memory":
+      main = <MemoryScreen key={locale} {...demo.memory} />;
+      break;
+    case "tools":
+      main = <ToolsScreen key={locale} toolsets={demo.toolsets} />;
+      break;
+    case "devices":
+      main = <DevicesScreen key={locale} devices={devices} sessions={list} details={demo.devices} />;
+      break;
+    case "usage":
+      main = <UsageScreen data={demo.usage} />;
+      break;
     case "settings":
       main = (
         <SettingsScreen
@@ -226,15 +344,24 @@ function MainWindow() {
           onReloadAvatars={reloadAvatars}
           onOpenAvatarsFolder={() => void openAvatarsFolder()}
           onOpenRuntimeFolder={() => void openRuntimeFolder()}
+          onSignOut={() => setFirstRun(true)}
+          prefs={prefs}
+          onPrefs={changePrefs}
+          developerDetails={developerDetails}
+          onDeveloperDetails={setDeveloperDetails}
+          autostart={autostart}
+          onAutostart={(on) => {
+            setAutostartState(on);
+            void setAutostart(on).catch(() => autostartEnabled().then(setAutostartState));
+          }}
+          clickThrough={petClickThrough}
+          onClickThrough={(on) => {
+            setPetClickThrough(on);
+            menuActions.setClickThrough(on);
+          }}
         />
       );
       break;
-    default:
-      main = (
-        <main className={styles.placeholder} aria-label={screenTitles[screen]}>
-          <p>{t.placeholder.body}</p>
-        </main>
-      );
   }
 
   return (
@@ -293,6 +420,16 @@ function MainWindow() {
             source.rename(settingsFor, title);
             source.setAcceptsTasks(settingsFor, acceptsTasks);
             setSettingsFor(undefined);
+          }}
+        />
+      )}
+      {firstRun && (
+        <FirstRun
+          gateway={demo.gateway}
+          deviceName={self?.name ?? ""}
+          onDone={() => {
+            globalThis.localStorage?.setItem(FIRST_RUN_KEY, "done");
+            setFirstRun(false);
           }}
         />
       )}

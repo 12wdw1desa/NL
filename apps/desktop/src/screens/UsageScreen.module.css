@@ -1,0 +1,199 @@
+/* The usage screen's figures: stat tiles, a meter, a bar chart, and breakdowns. */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--nl-space-2);
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--nl-space-3) var(--nl-space-4);
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-default);
+  border-radius: var(--nl-radius-lg);
+  background: var(--nl-color-surface-raised);
+}
+
+.tile dt {
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+}
+
+.tile dd {
+  margin: 0;
+  font-size: var(--nl-type-headline-font-size);
+  font-weight: var(--nl-font-weight-semibold);
+  line-height: var(--nl-type-headline-line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-surface-sunken);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-accent-fill);
+}
+
+/* The daily chart: three recessive gridlines and one bar per day. */
+.chart {
+  position: relative;
+  height: 200px;
+  padding: var(--nl-space-3) var(--nl-space-3) 28px 44px;
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-default);
+  border-radius: var(--nl-radius-lg);
+  background: var(--nl-color-surface-raised);
+}
+
+.grid {
+  position: absolute;
+  inset: var(--nl-space-3) var(--nl-space-3) 28px var(--nl-space-3);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.grid span {
+  display: block;
+  height: 0;
+  border-top: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+  line-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A slot is the whole column, so the hover target is larger than the bar. */
+.slot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+}
+
+.slot[data-hovered] {
+  background: var(--nl-color-state-hover);
+  border-radius: var(--nl-radius-sm);
+}
+
+.bar {
+  width: min(70%, 22px);
+  border-radius: 4px 4px 0 0;
+  background: var(--nl-color-accent-fill);
+}
+
+.label {
+  position: absolute;
+  bottom: -22px;
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+  white-space: nowrap;
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--nl-space-1) var(--nl-space-2);
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+  border-radius: var(--nl-radius-md);
+  background: var(--nl-color-surface-overlay);
+  box-shadow: var(--nl-shadow-popover);
+  font-size: var(--nl-type-caption-font-size);
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltip span {
+  color: var(--nl-color-ink-tertiary);
+}
+
+.slot:has(.tooltip) {
+  z-index: 1;
+}
+
+.table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--nl-space-1) var(--nl-space-4) var(--nl-space-1) 0;
+  border-bottom: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+  text-align: left;
+}
+
+.table th {
+  color: var(--nl-color-ink-secondary);
+  font-weight: var(--nl-font-weight-medium);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--nl-space-6);
+}
+
+.breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.breakdownLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--nl-space-2);
+  margin-bottom: 4px;
+}
+
+.breakdownLabel span:last-child {
+  color: var(--nl-color-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-surface-sunken);
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-accent-fill);
+}

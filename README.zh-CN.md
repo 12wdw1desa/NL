@@ -42,6 +42,8 @@ NL（NaiLongMeow）是一个开源的分布式 agent harness，以陪伴与娱�
 | `apps/client` | 移动端（Android、iOS） | Flutter |
 | `web/stage` | 形象渲染：轻量（图片与沙箱代码）与 Live2D，桌面端与移动端共用 | TypeScript + Vite |
 | `skills/nl-avatar` | 把素材做成形象包的 agent skill，含形象包格式与检查器（[形象](docs/avatars.zh-CN.md)） | TypeScript（Node） |
+| `web/ui` | 桌面端窗口与网关两个站共用的 React 组件 | React + TypeScript |
+| `web/gateway` | 网关的用户站与管理站，嵌入网关程序 | React + TypeScript + Vite |
 | `web/tokens` | Web 端的设计令牌，以及在构建时为各平台生成令牌文件的生成器 | TypeScript |
 | `design/` | 设计令牌：所有界面的颜色、字体、间距与动效的唯一来源 | JSON（W3C 设计令牌格式） |
 | `firmware/esp32` | ESP32-S3 固件 | Rust + ESP-IDF |

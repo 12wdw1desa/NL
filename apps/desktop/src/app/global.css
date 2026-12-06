@@ -45,45 +45,4 @@ select {
   outline-offset: var(--nl-focus-offset);
 }
 
-/*
- * Scrollbars (UI design note, section 3): thin rounded thumbs in the
- * theme's accent, no track, faint until the pointer is over the scrolling area
- * and stronger under the pointer. Only the ::-webkit-scrollbar rules are
- * used: WebView2 (Chromium) ignores them wherever the standard
- * `scrollbar-color` or `scrollbar-width` is set, and the standard ones
- * cannot round the thumb or change on hover.
- */
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-track,
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-/* The transparent border insets the thumb from the edge, so it looks 4 px wide. */
-::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: var(--nl-radius-full);
-  background-clip: padding-box;
-  background-color: transparent;
-}
-
-:hover::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--nl-color-accent-fill) 35%, transparent);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  border-width: 2px;
-  background-color: color-mix(in srgb, var(--nl-color-accent-fill) 65%, transparent);
-}
-
-::-webkit-scrollbar-thumb:active {
-  background-color: var(--nl-color-accent-fill);
-}
-
-::-webkit-scrollbar-button {
-  display: none;
-}
+/* Scrollbars in the theme's accent come from @nl/ui/scrollbars.css (main.tsx). */

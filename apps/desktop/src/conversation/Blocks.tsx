@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { BookmarkCheck, ChevronLeft, ChevronRight, CircleExclamationPoint, Coffee, Inbox, RotateCcw, Undo2 } from "lucide-react";
 import { useI18n } from "../i18n/I18n";
 import { Avatar } from "../ui/Avatar";
-import { Button, IconButton } from "../ui/Button";
+import { Button, IconButton } from "@nl/ui/Button";
 import { formatSpan } from "./format";
 import type { Quote } from "./model";
 import styles from "./Blocks.module.css";

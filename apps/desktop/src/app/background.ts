@@ -20,8 +20,9 @@ import type { SessionSource } from "../conversation/source";
 /** Where a message that arrives now goes, besides its session. */
 export type Delivery = "none" | "pet" | "notification";
 
-export function deliveryFor(state: { focused: boolean; petShown: boolean; notifications: boolean }): Delivery {
-  if (state.focused) return "none";
+export function deliveryFor(state: { focused: boolean; petShown: boolean; notifications: boolean; quiet?: boolean }): Delivery {
+  // Do not disturb (quiet.ts): the message waits in its session.
+  if (state.focused || state.quiet) return "none";
   if (state.petShown) return "pet";
   return state.notifications ? "notification" : "none";
 }

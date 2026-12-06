@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useI18n } from "../i18n/I18n";
-import { Button } from "../ui/Button";
+import { Button } from "@nl/ui/Button";
 import {
   countByStatus,
   type ApprovalRequest,

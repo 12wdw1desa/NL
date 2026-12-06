@@ -19,6 +19,11 @@ import type { CheckedAvatar, Live2DStatus } from "../avatars/avatars";
 
 export type PetMode = "light" | "live2d";
 
+export type PetSize = "small" | "medium" | "large";
+
+/** Each size as a share of the pet window's size in tauri.conf.json (pet.rs `set_pet_size`). */
+export const PET_SCALES: Record<PetSize, number> = { small: 0.8, medium: 1, large: 1.25 };
+
 /**
  * The pet settings: whether the pet is shown, its mode, and the avatar
  * chosen for each mode (null: the ball, in light mode).
@@ -28,12 +33,13 @@ export interface PetPrefs {
   mode: PetMode;
   light: string | null;
   live2d: string | null;
+  size: PetSize;
 }
 
 /** Where the pet settings are kept. */
 export const PET_KEY = "nl.pet";
 
-export const DEFAULT_PET: PetPrefs = { shown: true, mode: "light", light: null, live2d: null };
+export const DEFAULT_PET: PetPrefs = { shown: true, mode: "light", light: null, live2d: null, size: "medium" };
 
 /** The pet settings from their stored form; anything unknown takes the default. */
 export function parsePetPrefs(raw: string | null | undefined): PetPrefs {
@@ -45,6 +51,7 @@ export function parsePetPrefs(raw: string | null | undefined): PetPrefs {
       mode: value?.mode === "live2d" ? "live2d" : "light",
       light: text(value?.light),
       live2d: text(value?.live2d),
+      size: value?.size === "small" || value?.size === "large" ? value.size : "medium",
     };
   } catch {
     return DEFAULT_PET;

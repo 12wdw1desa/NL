@@ -17,7 +17,8 @@ tauri-build.workspace = true
 [dependencies]
 # macos-private-api lets macOS windows be transparent, which the desktop pet
 # needs. The cost: apps using private APIs are not accepted by the Mac App Store.
-tauri = { workspace = true, features = ["macos-private-api"] }
+# tray-icon: NL's icon in the tray, with a menu of its own (src/menu.rs).
+tauri = { workspace = true, features = ["macos-private-api", "tray-icon"] }
 serde.workspace = true
 serde_json.workspace = true
 # The file rules of avatar packs and the Live2D runtime (src/avatars.rs).
@@ -42,4 +43,8 @@ windows = { version = "0.62", features = [
 # WebView2's settings interfaces, for a setting Tauri does not expose
 # (src/webview.rs). The version wry uses, for the same reason.
 webview2-com = "0.39"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# Start at login, a setting of the desktop pet (src/lib.rs).
+tauri-plugin-autostart = "2"
 

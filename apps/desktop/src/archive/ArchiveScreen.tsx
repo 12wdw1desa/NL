@@ -8,9 +8,9 @@
 import { useState, useSyncExternalStore } from "react";
 import { Laptop, Search, Users } from "lucide-react";
 import { useI18n } from "../i18n/I18n";
-import { Button } from "../ui/Button";
+import { Button } from "@nl/ui/Button";
 import type { SessionSource } from "../conversation/source";
-import { ContextMenu, type MenuEntry } from "../ui/Menu";
+import { ContextMenu, type MenuEntry } from "@nl/ui/Menu";
 import styles from "./ArchiveScreen.module.css";
 
 interface Props {

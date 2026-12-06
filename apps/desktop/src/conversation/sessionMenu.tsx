@@ -8,7 +8,7 @@
 
 import { Archive, GitBranch, ListCollapse, MessageSquarePlus, Settings2 } from "lucide-react";
 import type { Messages } from "../i18n/messages";
-import { menuItem, separator, type MenuEntry } from "../ui/Menu";
+import { menuItem, separator, type MenuEntry } from "@nl/ui/Menu";
 import { characterState } from "./model";
 import type { SessionSource } from "./source";
 
