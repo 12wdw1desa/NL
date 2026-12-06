@@ -5,7 +5,7 @@ metadata:
   type: project
   scope: The harness on every node and the gateway services behind it
   status: active
-  last_verified: 2026-12-05
+  last_verified: 2026-12-06
 ---
 
 Execution is distributed and memory is central. Every node runs the harness and its own sessions, except a microcontroller, which is an entry whose sessions run elsewhere (below). One shared file system per account, reached through the gateway, holds the memory and the compacts. A conversation is carried from one node to another by memory and a compact, never by copying the transcript. The binding rules are S1 to S9 and M1 to M4 in [[architecture-invariants]]; this entry explains how the parts work together and what was rejected.
@@ -20,6 +20,8 @@ Execution is distributed and memory is central. Every node runs the harness and 
 | Compacts | A read-only folder in the shared file system | Uploaded when a session closes; made by the gateway if the node vanished |
 | The last request of each session | The gateway | Kept automatically as requests pass through the model proxy |
 | Node capabilities | On each node, listed at the gateway | Called remotely as a tool call or as a task |
+| Routines: their schedules, webhook intake, and firing | The gateway (user, 2026-12-06) | Outside events reach it only as webhooks; the gateway itself never watches a source ([docs/design/0004](../../docs/design/0004-timers-monitors-and-routines.md)) |
+| Monitors that watch sources for routines | Monitor nodes: shared ones the operator runs, and the account's own nodes (user, 2026-12-06) | They report to the gateway by webhook, and are metered so that an operator can price them |
 
 ## The flows
 
