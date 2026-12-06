@@ -75,37 +75,74 @@ In either mode, runs of one routine never overlap: a firing that arrives while a
 
 ### 3.3 How triggers fire
 
-*Proposal, 2026-12-06.* The gateway is a site on a server with a public HTTPS origin (0002), so it can receive webhooks. What is hard is that every source tells of new things in its own way, or not at all, and that a trigger fires on its own, so a careless one spends money unseen. The design rests on four rules.
+*Proposal, 2026-12-06.* The user named this the hardest part: one gateway carries the triggers of a great many accounts, and simple periodic polling, a loop that wakes every so often to look for due work, both fires late and keeps the server busy when nothing is due. So nothing here wakes up to look. Time is held by timers that sleep until the next firing, outside events arrive by push wherever a source can push, and the work done is proportional to what fires, never to how many triggers exist. All of it runs on PostgreSQL and Redis alone (E4), from one process on the small server to many instances of the same binary.
 
-**1. The gateway decides, the model does not.** Receiving, filtering, and deduplicating are plain gateway code with no model call. A trigger costs no tokens until an event matches; filters are declarative (a field, an operator, a value) and never user code (T8). Whether an item is interesting beyond what filters can say is for the run to judge, and a run may end silently (M5).
+**What the references do** (read 2026-12-06):
 
-**2. Each source in the way it offers.**
+| Reference | How it fires | What NL takes |
+|---|---|---|
+| sub2api (`.ref/sub2api`, `6679025`), the operator's scheduled reports | A one-minute tick checks the cron expressions, under a Redis leader lock; a go-zero timing wheel ticks every second, even when empty | Adequate for a few operator jobs; this is the polling NL avoids |
+| Kafka's request purgatory ([Confluent](https://www.confluent.io/blog/apache-kafka-purgatory-hierarchical-timing-wheels/)) | Hierarchical timing wheels: insert and cancel in constant time, and the thread wakes only when a bucket of timers is due, never on an empty tick | The timer structure |
+| Airbnb's Dynein ([post](https://medium.com/airbnb-engineering/dynein-building-a-distributed-delayed-job-queueing-system-93ab10f05f99)), Dropbox's ATF ([post](https://dropbox.tech/infrastructure/asynchronous-task-scheduling-at-dropbox)) | Jobs spread over partitions that scheduler instances divide among themselves; the next time is stored with each job; at-least-once delivery with at most one copy running; Dynein's instances query for overdue jobs on every tick | Partitions, the stored next time, idempotent firing; not the tick |
+| AWS EventBridge Scheduler ([flexible time windows](https://docs.aws.amazon.com/scheduler/latest/UserGuide/managing-schedule-flexible-time-windows.html)), Claude Code's session cron | A schedule may run anywhere in a window the user allows, which disperses invocations; Claude Code offsets each job by a fixed jitter | Spreading the firings set for one moment |
+| Zapier ([triggers](https://docs.zapier.com/integrations/build/trigger), [deduplication](https://docs.zapier.com/integrations/build/deduplication)) | REST hooks, which subscribe a webhook through the source's API, or polling every 1 to 15 minutes by plan, deduplicated by item id within each Zap | Subscribing push through the source's API; polling as the last resort; deduplicating once per source instead of per trigger |
+| WebSub ([W3C Recommendation](https://www.w3.org/TR/websub/)) | A feed names a hub; the subscriber registers a callback with a lease it must renew; the hub posts new content signed with the subscriber's secret | Push for feeds that offer it |
+| PostgreSQL `NOTIFY` ([docs](https://www.postgresql.org/docs/current/sql-notify.html), [Recall.ai](https://www.recall.ai/blog/postgres-listen-notify-does-not-scale)) | Delivered to listeners at commit; identical payloads in one transaction fold into one; a commit that notified took a lock across the whole database, which serialized such commits under tens of thousands of writers until it was fixed upstream | A wake-up for rare changes, never one per event |
 
-| Source | How the gateway learns of it |
-|---|---|
-| Clock | The gateway's scheduler |
-| Sources with webhooks: GitHub, and any service that can call a URL | A webhook to `/hooks/<routine>/<trigger>` on the user listener. GitHub's `X-Hub-Signature-256`, or a generic HMAC with the trigger's secret, is checked before anything else; the gateway answers within GitHub's 10 seconds and works afterwards ([GitHub's webhook best practices](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks), read 2026-12-06) |
-| Sources without webhooks: news and blog feeds (RSS, Atom, JSON Feed), sites and APIs that only answer | The gateway polls with conditional requests (`ETag`, `Last-Modified`), never more often than the source asks; *proposal:* every 15 minutes by default |
-| The account's devices | Their events (a button, a sensor, something a desktop sees on its local network) travel up the connection each already holds (`nl-link`) |
-| Call | A URL with the routine's token |
+**The path of an event.** Source → intake → match → firing → run admission → run. Every step is woken by the step before it, and every step is bounded on its own.
 
-GitHub leaves redelivery after an outage to the receiver, so when the gateway comes back from being down it asks each webhook source once for what changed since its last event (GitHub's REST API with `If-None-Match`, where an authorized `304` does not count against the rate limit, [REST best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api)).
+**1. Time: a timer per partition, never a scan.**
 
-**3. Each event fires at most once.** An event is recorded at the gateway (PostgreSQL, E4) under a key from its source, such as GitHub's `X-GitHub-Delivery` or the item's id with the repository, so a redelivery, a poll that sees it again, or both ways finding it fire one run. Each pulled source keeps a cursor. Due schedules and pending events are claimed in a transaction (`FOR UPDATE SKIP LOCKED`), so several gateway instances fire a routine once (the Stage 5 exit criterion).
+- Routines are hashed into a fixed number of partitions, *proposal* 1024. Gateway instances divide the partitions by PostgreSQL session advisory locks, held on one dedicated connection: when an instance dies, its connection ends, its locks are released, and the others take its partitions over, with no lease timing to tune. On the small server one instance holds them all. The connection that holds the locks bypasses a transaction pooler.
+- Each routine's next firing time is stored with it (`next_fire_at`, indexed). The owner of a partition holds the firings due within a horizon, *proposal* the next hour, in a hierarchical timing wheel in memory (tokio's timer is one), and the process sleeps until the earliest is due. Loading the next stretch of the horizon is one indexed range query per partition: work proportional to what is due, never to how many routines exist.
+- A change reaches the owner at once: creating, changing, pausing, or deleting a routine commits with a `NOTIFY` naming its partition, and the owner updates its wheel. Changes are rare beside firings, so the notifying commits stay few. If the listening connection drops, the owner reloads its horizon when it reconnects, so a lost notification cannot lose a firing.
+- A firing writes in one transaction: the firing itself, under a unique key of routine, trigger, and scheduled time, so that two owners during a takeover still write one; the routine's next `next_fire_at`; and the run request (a transactional outbox). The firings due in one instant go in one transaction.
+- **Spreading.** Each routine gets a fixed offset derived from its id inside its time window, *proposal* up to one minute by default, as Claude Code's jitter does; the user may ask for the exact minute, or a wider window ("some time this morning"), as EventBridge allows. A million routines set for 9:00 become a steady stream rather than one spike.
+- **Catch-up.** An instance that takes a partition over, or starts, first fires what is overdue there, found by one indexed query, once each by the missed-run rule below.
+- Session timers of sessions that run in the gateway (entries' sessions, shared sessions, routine runs) live in the same wheels; on a desktop, a session's timer is a local timer.
 
-**4. Events are made small and grouped.**
+**2. Outside events: push first, and one watch per source, never one per trigger.**
 
-- The run receives a short normalized event (for a pull request: repository, number, title, author, branches, labels, link), wrapped as untrusted data, rather than a GitHub payload of many kilobytes; the run fetches more with its tools if it needs it.
-- *Proposal:* a trigger can collect events over a window and fire once with all of them, for instance new pull requests at most once an hour, which turns a busy repository into one run instead of dozens.
-- Beyond the routine's hourly limit, events are dropped and counted, never queued without bound.
+Each kind of source has an adapter that uses the best way the source offers:
 
-**Credentials.** A source that needs an account (a GitHub token for the repositories) is a connection of the user's, stored in the gateway's vault (T3): usable, never shown again, and removed with the account. *Proposal:* the gateway registers the GitHub webhook itself through the API when the token may manage the repository's hooks, and otherwise shows the URL and secret for the user to add. A GitHub App per deployment is left for later, since each operator would have to register their own.
+1. **Push subscription.** The gateway subscribes through the source's API, as Zapier's REST hooks do: GitHub repository webhooks registered with the user's token, or, on a deployment that registers a GitHub App, the app's one webhook URL, which receives the events of every installation; WebSub for feeds that name a hub, renewing each lease before it lapses; other providers' push APIs as their adapters are added.
+2. **A stream**, where the source keeps a connection open (IMAP IDLE, a WebSocket, server-sent events): one connection per source. An idle connection costs memory, not processor time.
+3. **Polling**, only where neither exists: conditional requests, so an unchanged source costs one small `304` (which GitHub does not count against its rate limit), at an interval learned from how often the source actually changes and never shorter than it asks, with backoff on errors. Each poll is a timer in the same wheels, so polling brings no loop of its own. The Routines screen says so ("checked about every 20 minutes"), while a pushed source shows as instant.
 
-**When something goes wrong.**
+**Sources are shared; triggers are not.** A source registry is keyed by the canonical source (a feed's URL; a repository and its kind of event) and by whose credential reaches it. Triggers subscribe to sources. A source is watched while at least one active trigger needs it and released when the last one goes: the hook deleted, the WebSub subscription cancelled, the polling stopped. A public feed that ten thousand accounts follow is fetched once; a private repository is watched with its owner's credential and for that account alone (S6).
 
-- The gateway was down when a schedule came due: on its return it fires once if the run is less than one interval late, and otherwise records the run as missed; it never fires every missed time in a row.
-- A source keeps failing (a revoked token, a deleted repository): after a few attempts the trigger pauses and the user is told.
+**Intake is cheap and bounded.** A webhook is routed by the id in its URL, its signature is checked against a secret cached in memory, the raw event is written with its delivery key, and the gateway answers within GitHub's 10 seconds; matching happens after. Size caps and per-source rate limits apply at the door. The account's devices send their events up the connection each already holds (`nl-link`).
+
+**3. Matching by index, never by scan.** An event looks up the triggers subscribed to its source and kind, then evaluates their filters, compiled once, with equality fields indexed so that a popular source checks only the candidates. Patterns use a regular expression engine that guarantees linear time (Rust's `regex`), with a size cap, so no filter can stall the gateway. Each event is recorded once per source under its key (a delivery id, an item id), and each matching trigger gets one firing, unique per trigger and event. No model is called on the way: filters are declarative (a field, an operator, a value) and never user code (T8), so a trigger costs no tokens until it matches, and whether an item is worth more than its filters can say is for the run to judge, which may end silently (M5). The run receives a short normalized event (for a pull request: repository, number, title, author, branches, labels, link), wrapped as untrusted data, rather than the source's payload of many kilobytes.
+
+**4. Firing is cheap; running is metered.** A firing is a row; a run is a model session. Run admission is woken when firings commit (in the same process, or across instances by a Redis message that is only a hint; PostgreSQL holds the truth) and claims run requests with `FOR UPDATE SKIP LOCKED`:
+
+- **Fair across accounts:** requests are taken round-robin by account, with a per-account limit on runs at once, *proposal* 2, so that one account's ten thousand firings never delay another account's one.
+- **Within capacity:** a global limit per model binding, from the provider's rate limits and the gateway's capacity; routine runs yield to interactive sessions; the budgets are reserved at admission (0002).
+- **Coalescing:** while a routine's run is queued and has not started, new firings of that routine join it instead of making another run, and the run receives them together. A burst becomes one run, by backpressure rather than a fixed window.
+- **Shedding:** firings beyond a routine's hourly limit are dropped and counted; a run still queued past its deadline, *proposal* its window plus one hour, is recorded as missed.
+
+**5. Storage that stays small.** Firings, events, and run requests are append-mostly and kept in tables partitioned by time and dropped by age, not deleted row by row, so the queue does not bloat PostgreSQL with dead rows. If a deployment outgrows PostgreSQL as its queue, adding a broker is a reserved decision (E4).
+
+**6. When something fails.**
+
+- An instance dies: its partitions are taken over and their overdue firings caught up (1).
+- The gateway was down when a schedule came due: it fires once if the run is less than one interval late, and otherwise records it as missed; it never fires every missed time in a row.
+- Webhooks missed while the gateway was down: on its return it asks each pushed source for what changed since that source's last event, and for GitHub hooks it can list the failed deliveries and ask for them again through the REST API.
+- PostgreSQL is down: nothing fires and webhooks are answered with an error; Redis is down: runs are not admitted (0002), and firings wait.
+- A source keeps failing (a revoked token, a deleted repository): after a few attempts its triggers pause and the user is told.
 - Schedules are kept with an IANA time zone, and a time that daylight saving skips or repeats fires once.
+
+**Credentials.** A source that needs an account (a GitHub token for the repositories) is a connection of the user's, stored in the gateway's vault (T3): usable, never shown again, and removed with the account. Where the token cannot manage the repository's hooks, the gateway shows the webhook URL and secret for the user to add.
+
+**Account quotas** bound what one account can make the gateway hold: routines, triggers, watched sources, and polled sources, with numbers set in Stage 5.
+
+**Targets** (*proposal*, measured in Stage 5 and then entered among the roadmap's budgets, E7):
+
+- With nothing due and nothing arriving, the trigger service does no work: no timer fires and no query runs, whatever the number of routines.
+- A schedule fires within one second of its spread time, and a webhook's event is matched within one second of its arrival (p99), on the small-server profile holding 100,000 routines.
+- A partition taken over after its instance is killed fires its overdue firings within 10 seconds.
+- Killing instances while firings are under way loses no firing and duplicates none (an automated test with a fake clock).
 
 ## 4. Where it lands
 
@@ -121,5 +158,5 @@ GitHub leaves redelivery after an outage to the receiver, so when the gateway co
 4. Routines as described in section 3, running by default as shared sessions in the gateway's harness, with a one-hour minimum schedule and Claude Code's caps as starting limits.
 5. The hidden `routines` toolset (3.1): approval for create, update, and delete, and no routines created by a routine's own run.
 6. Reusing one session through archive summaries (3.2); the two modes and the default were settled by the user on 2026-12-06.
-7. How triggers fire (3.3): no model call before an event matches, webhooks where a source has them and polling where it does not, one firing per event, small and grouped events, the user's connections in the vault, and webhooks registered by the gateway when the token allows.
+7. How triggers fire (3.3): timing wheels per partition with advisory-lock ownership and no polling for due work; push subscriptions and streams first, with learned conditional polling only where a source offers neither; one watch per source shared by its triggers; matching by index; fair, coalescing run admission; time-partitioned storage; the targets.
 8. The names: timer (定时器), monitor (监视器), routine (例行任务).
