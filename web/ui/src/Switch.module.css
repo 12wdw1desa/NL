@@ -42,3 +42,13 @@
   background: var(--nl-color-action-on-fill);
   transform: translateX(16px);
 }
+
+/* A label for screen readers only. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

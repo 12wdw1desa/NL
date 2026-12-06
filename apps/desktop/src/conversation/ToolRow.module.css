@@ -42,10 +42,6 @@
   color: var(--nl-color-danger-text);
 }
 
-.call[data-status="waiting"] .status {
-  color: var(--nl-color-warning-icon);
-}
-
 .category {
   display: inline-flex;
   color: var(--nl-color-ink-tertiary);

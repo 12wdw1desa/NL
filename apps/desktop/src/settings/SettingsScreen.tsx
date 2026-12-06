@@ -21,8 +21,10 @@ import { useI18n } from "../i18n/I18n";
 import { LOCALE_NAMES, type Locale } from "../i18n/messages";
 import { canShowLive2D, type PetMode, type PetPrefs } from "../pet/look";
 import { Avatar } from "../ui/Avatar";
-import { Button } from "../ui/Button";
-import { Switch } from "../ui/Switch";
+import { Button } from "@nl/ui/Button";
+import { Switch } from "@nl/ui/Switch";
+import { version as VERSION } from "../../package.json";
+import type { MorePrefs } from "./prefs";
 import styles from "./SettingsScreen.module.css";
 
 /** The command that adds the nl-avatar skill (skills/nl-avatar) to an agent such as Claude Code or Codex. */
@@ -49,6 +51,17 @@ interface Props {
   onReloadAvatars: () => void;
   onOpenAvatarsFolder: () => void;
   onOpenRuntimeFolder: () => void;
+  /** Opens the first-run walkthrough again (a demonstration until sign-in exists). */
+  onSignOut: () => void;
+  prefs: MorePrefs;
+  onPrefs: (prefs: MorePrefs) => void;
+  developerDetails: boolean;
+  onDeveloperDetails: (on: boolean) => void;
+  /** Whether NL starts at login, or null outside the desktop app. */
+  autostart: boolean | null;
+  onAutostart: (on: boolean) => void;
+  clickThrough: boolean;
+  onClickThrough: (on: boolean) => void;
 }
 
 /** A row of mutually exclusive choices (Radix ToggleGroup: arrow keys move between them). */
@@ -127,8 +140,18 @@ export function SettingsScreen({
   onReloadAvatars,
   onOpenAvatarsFolder,
   onOpenRuntimeFolder,
+  onSignOut,
+  prefs,
+  onPrefs,
+  developerDetails,
+  onDeveloperDetails,
+  autostart,
+  onAutostart,
+  clickThrough,
+  onClickThrough,
 }: Props) {
   const { t, locale, setLocale } = useI18n();
+  const more = t.settings.more;
   const themeLabel = useId();
   const customLabel = useId();
   const modeOptions: ReadonlyArray<readonly [ModeChoice, string]> = [
@@ -212,8 +235,28 @@ export function SettingsScreen({
           )}
         </Section>
 
+        <Section title={t.screens.account.title}>
+          <p className={styles.hint}>{t.screens.account.signedIn("me@example.org", "nl.example.org")}</p>
+          <div className={styles.buttons}>
+            <Button size="sm" onClick={onSignOut}>
+              {t.screens.account.signOut}
+            </Button>
+            <Button size="sm">{t.screens.account.export}</Button>
+            <Button size="sm" variant="danger">
+              {t.screens.account.delete}
+            </Button>
+          </div>
+        </Section>
+
         <Section title={t.settings.language}>
           <Choice label={t.settings.language} value={locale} options={localeOptions} onChange={setLocale} />
+          <h3 className={styles.label}>{more.replyLanguage}</h3>
+          <Choice
+            label={more.replyLanguage}
+            value={prefs.replyLanguage}
+            options={[["interface", more.sameAsInterface] as const, ...localeOptions]}
+            onChange={(replyLanguage) => onPrefs({ ...prefs, replyLanguage })}
+          />
         </Section>
 
         <Section title={t.settings.sessions}>
@@ -225,11 +268,82 @@ export function SettingsScreen({
             onChange={(next) => onIdleLimit(parseIdleLimit(next))}
           />
           <p className={styles.hint}>{t.settings.idleHint}</p>
+          <h3 className={styles.label}>{more.whileWorking}</h3>
+          <Choice
+            label={more.whileWorking}
+            value={prefs.whileWorking}
+            options={[
+              ["cut-in", more.whileWorkingOptions["cut-in"]],
+              ["wait", more.whileWorkingOptions.wait],
+            ]}
+            onChange={(whileWorking) => onPrefs({ ...prefs, whileWorking })}
+          />
+          <h3 className={styles.label}>{more.defaultView}</h3>
+          <Choice
+            label={more.defaultView}
+            value={prefs.defaultView}
+            options={[
+              ["chat", more.views.chat],
+              ["full", more.views.full],
+            ]}
+            onChange={(defaultView) => onPrefs({ ...prefs, defaultView })}
+          />
+          <Switch label={more.memoryTips} checked={prefs.memoryTips} onChange={(memoryTips) => onPrefs({ ...prefs, memoryTips })} />
+          <Switch label={more.developerDetails} checked={developerDetails} onChange={onDeveloperDetails} />
         </Section>
 
         <Section title={t.settings.notifications.title}>
           <Switch label={t.settings.notifications.messages} checked={notifyMessages} onChange={onNotifyMessages} />
           <p className={styles.hint}>{t.settings.notifications.hint}</p>
+          <Switch
+            label={more.quietHours}
+            checked={prefs.quietHours.on}
+            onChange={(on) => onPrefs({ ...prefs, quietHours: { ...prefs.quietHours, on } })}
+          />
+          {prefs.quietHours.on && (
+            <div className={styles.times}>
+              <label>
+                {more.quietFrom}
+                <input
+                  type="time"
+                  value={prefs.quietHours.from}
+                  onChange={(event) => event.target.value && onPrefs({ ...prefs, quietHours: { ...prefs.quietHours, from: event.target.value } })}
+                />
+              </label>
+              <label>
+                {more.quietTo}
+                <input
+                  type="time"
+                  value={prefs.quietHours.to}
+                  onChange={(event) => event.target.value && onPrefs({ ...prefs, quietHours: { ...prefs.quietHours, to: event.target.value } })}
+                />
+              </label>
+            </div>
+          )}
+          <p className={styles.hint}>{more.quietHint}</p>
+          <h3 className={styles.label}>{more.proactive}</h3>
+          <Choice
+            label={more.proactive}
+            value={prefs.proactive}
+            options={[
+              ["off", more.proactiveOptions.off],
+              ["few", more.proactiveOptions.few],
+              ["more", more.proactiveOptions.more],
+            ]}
+            onChange={(proactive) => onPrefs({ ...prefs, proactive })}
+          />
+        </Section>
+
+        <Section title={more.voice}>
+          <label className={styles.field}>
+            <span className={styles.label}>{more.microphone}</span>
+            <select className={styles.select} value={prefs.microphone} onChange={(event) => onPrefs({ ...prefs, microphone: event.target.value })}>
+              <option value="default">{more.microphones.default}</option>
+              <option value="builtin">{more.microphones.builtin}</option>
+            </select>
+          </label>
+          <Switch label={more.voiceReplies} checked={prefs.voiceReplies} onChange={(voiceReplies) => onPrefs({ ...prefs, voiceReplies })} />
+          <p className={styles.hint}>{more.voiceHint}</p>
         </Section>
 
         <PetSection
@@ -239,7 +353,57 @@ export function SettingsScreen({
           onReload={onReloadAvatars}
           onOpenFolder={onOpenAvatarsFolder}
           onOpenRuntimeFolder={onOpenRuntimeFolder}
-        />
+        >
+          <h3 className={styles.label}>{more.size}</h3>
+          <Choice
+            label={more.size}
+            value={pet.size}
+            options={(["small", "medium", "large"] as const).map((size) => [size, t.pet.menu.sizes[size]] as const)}
+            onChange={(size) => onPet({ ...pet, size })}
+          />
+          {autostart === null ? (
+            <p className={styles.hint}>{more.autostartDesktopOnly}</p>
+          ) : (
+            <Switch label={more.autostart} checked={autostart} onChange={onAutostart} />
+          )}
+          <Switch label={more.clickThrough} checked={clickThrough} onChange={onClickThrough} />
+          <p className={styles.hint}>{more.clickThroughHint}</p>
+        </PetSection>
+
+        <Section title={more.breaks}>
+          <Choice
+            label={more.breaks}
+            value={prefs.breaks}
+            options={[
+              ["off", more.breakOptions.off],
+              ["60", more.breakOptions["60"]],
+              ["120", more.breakOptions["120"]],
+            ]}
+            onChange={(breaks) => onPrefs({ ...prefs, breaks })}
+          />
+          <p className={styles.hint}>{more.breaksHint}</p>
+        </Section>
+
+        <Section title={more.minors}>
+          <p className={styles.hint}>{more.minorsHint}</p>
+        </Section>
+
+        <Section title={more.about}>
+          <p className={styles.hint}>
+            {more.version(VERSION)} · {more.gateway("nl.example.org")}
+          </p>
+          <div className={styles.buttons}>
+            <Button size="sm" variant="ghost">
+              {more.licenses}
+            </Button>
+            <Button size="sm" variant="ghost">
+              {more.terms}
+            </Button>
+            <Button size="sm" variant="ghost">
+              {more.privacy}
+            </Button>
+          </div>
+        </Section>
       </div>
     </main>
   );
@@ -258,6 +422,7 @@ function PetSection({
   onReload,
   onOpenFolder,
   onOpenRuntimeFolder,
+  children,
 }: {
   pet: PetPrefs;
   onPet: (prefs: PetPrefs) => void;
@@ -265,6 +430,8 @@ function PetSection({
   onReload: () => void;
   onOpenFolder: () => void;
   onOpenRuntimeFolder: () => void;
+  /** The pet window's own settings, after the avatar. */
+  children: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const texts = t.settings.pet;
@@ -385,6 +552,7 @@ function PetSection({
           <code className={styles.command}>{SKILL_COMMAND}</code>
         </>
       )}
+      {children}
     </Section>
   );
 }

@@ -1,0 +1,46 @@
+/*
+ * Base styles of the gateway's two sites. Colors, type, and spacing come
+ * from the design tokens (@nl/tokens): the default theme, light or dark as
+ * the browser prefers. Unlike the desktop windows, these are web pages: text
+ * selects, and the page itself scrolls.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--nl-color-surface-app);
+  color: var(--nl-color-ink-primary);
+  font-family: var(--nl-type-ui-font-family);
+  font-size: var(--nl-type-ui-font-size);
+  font-weight: var(--nl-type-ui-font-weight);
+  line-height: var(--nl-type-ui-line-height);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--nl-color-ink-link);
+}
+
+:focus-visible {
+  outline: var(--nl-focus-width) solid var(--nl-color-focus);
+  outline-offset: var(--nl-focus-offset);
+}

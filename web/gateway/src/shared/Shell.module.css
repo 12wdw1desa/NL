@@ -1,0 +1,238 @@
+/*
+ * The two sites' frames. The user site is a page with a top bar of tabs and
+ * a footer of the operator's texts; the admin site is a console with a side
+ * navigation, like the desktop main window's sidebar, which becomes a row of
+ * tabs on a narrow screen.
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: var(--nl-space-4);
+  min-height: 56px;
+  padding: 0 var(--nl-space-6);
+  border-bottom: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+  background: color-mix(in srgb, var(--nl-color-surface-app) 88%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--nl-space-1);
+  overflow-x: auto;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nl-space-2);
+  height: var(--nl-size-control-sm);
+  padding: 0 var(--nl-space-3);
+  border: none;
+  border-radius: var(--nl-radius-md);
+  background: none;
+  color: var(--nl-color-ink-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab svg {
+  width: var(--nl-size-icon-sm);
+  height: var(--nl-size-icon-sm);
+}
+
+.tab:hover {
+  background: var(--nl-color-state-hover);
+  color: var(--nl-color-ink-primary);
+}
+
+.tab[aria-current="page"] {
+  background: var(--nl-color-state-selected);
+  color: var(--nl-color-ink-primary);
+  font-weight: var(--nl-font-weight-medium);
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: var(--nl-space-2);
+  margin-left: auto;
+}
+
+.main {
+  flex: 1;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--nl-space-4);
+  padding: var(--nl-space-6);
+  border-top: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+}
+
+.footer a {
+  color: inherit;
+}
+
+/* The admin console: a side navigation and the screen. */
+.console {
+  display: grid;
+  grid-template-columns: var(--nl-layout-sidebar-width) 1fr;
+  min-height: 100vh;
+}
+
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-4);
+  height: 100vh;
+  padding: var(--nl-space-4) var(--nl-space-3);
+  border-right: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+  background: var(--nl-color-surface-sidebar);
+}
+
+.side .brandRow {
+  padding: var(--nl-space-1) var(--nl-space-2);
+}
+
+.side .tabs {
+  flex-direction: column;
+}
+
+.side .tab {
+  justify-content: flex-start;
+  height: var(--nl-size-control-md);
+}
+
+.sideEnd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--nl-space-2);
+  margin-top: auto;
+  padding: 0 var(--nl-space-2);
+}
+
+.who {
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+}
+
+@media (max-width: 760px) {
+  .console {
+    grid-template-columns: 1fr;
+  }
+
+  .side {
+    position: sticky;
+    z-index: 10;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    height: auto;
+    border-right: none;
+    border-bottom: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+  }
+
+  .side .tabs {
+    flex-direction: row;
+    order: 3;
+    width: 100%;
+  }
+
+  .sideEnd {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 0 0 auto;
+  }
+
+  .bar {
+    flex-wrap: wrap;
+    padding: var(--nl-space-2) var(--nl-space-4);
+  }
+
+  .bar .tabs {
+    order: 3;
+    width: 100%;
+  }
+}
+
+/* Sign-in and setup: one card in the middle of the page. */
+.centered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nl-space-6);
+  min-height: 100vh;
+  padding: var(--nl-space-8) var(--nl-space-4);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(420px, 100%);
+}
+
+.signCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-4);
+  width: min(420px, 100%);
+  padding: var(--nl-space-6);
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-default);
+  border-radius: var(--nl-radius-xl);
+  background: var(--nl-color-surface-raised);
+  box-shadow: var(--nl-shadow-sheet);
+}
+
+.wide {
+  width: min(520px, 100%);
+}
+
+.signCard h1 {
+  margin: 0;
+  font-size: var(--nl-type-headline-font-size);
+  font-weight: var(--nl-type-headline-font-weight);
+}
+
+.link {
+  align-self: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--nl-color-ink-link);
+  cursor: pointer;
+}
+
+.steps {
+  display: flex;
+  gap: var(--nl-space-1);
+}
+
+.steps span {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-surface-sunken);
+}
+
+.steps span[data-done="true"] {
+  background: var(--nl-color-accent-fill);
+}

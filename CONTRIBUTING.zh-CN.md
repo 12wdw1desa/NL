@@ -73,11 +73,11 @@ Issue、PR 描述和代码审查中的讨论可以用英文或中文。英文能
 
 ## 素材与第三方内容
 
-只提交你有权以 Apache-2.0 授权的内容，并注明来源。许可受限的角色模型和运行库（尤其是 Live2D）一律不进仓库，而是作为独立素材包分发，详见 [docs/architecture.md](docs/architecture.md)。
+只提交你有权以 Apache-2.0 授权的内容，并注明来源。许可受限的角色模型和运行库（尤其是 Live2D）一律不进仓库，NL 也不分发它们：形象由用户自行导入，Live2D 运行库由用户自行安装，详见 [docs/architecture.md](docs/architecture.md)（英文）。
 
 ## 文档与翻译
 
-英文文档是基准版本。`README.md`、`CONTRIBUTING.md`、`SECURITY.md` 旁边各有一份简体中文译文（`*.zh-CN.md`）。修改有译文的文档时，请在同一个 PR 中同步更新译文；如果你不会写另一种语言，请在 PR 中说明，由维护者跟进。行为准则的译文取自 Contributor Covenant 官方。`docs/` 下的文档目前只有中文版。
+英文文档是基准版本。`README.md`、`CONTRIBUTING.md`、`SECURITY.md` 旁边各有一份简体中文译文（`*.zh-CN.md`）。修改有译文的文档时，请在同一个 PR 中同步更新译文；如果你不会写另一种语言，请在 PR 中说明，由维护者跟进。行为准则的译文取自 Contributor Covenant 官方。`docs/` 下的文档用英文撰写，有人需要时才翻译；[docs/avatars.md](docs/avatars.md) 有简体中文译文。
 
 ## 许可
 

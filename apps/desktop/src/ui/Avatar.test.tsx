@@ -20,7 +20,6 @@ describe("Avatar", () => {
     const { container } = render(
       <>
         <Avatar size={20} cue="working" />
-        <Avatar size={22} cue="approval" />
         <Avatar size={22} cue="question" />
         <Avatar size={22} cue="device" />
         <Avatar size={22} cue="listening" />
@@ -29,7 +28,6 @@ describe("Avatar", () => {
     );
     expect([...container.querySelectorAll(":scope > span")].map((avatar) => avatar.getAttribute("data-cue"))).toEqual([
       "working",
-      "approval",
       "question",
       "device",
       "listening",

@@ -8,6 +8,7 @@ import type { AvatarEntry, AvatarList } from "../avatars/avatars";
 import { I18nProvider, LOCALE_KEY } from "../i18n/I18n";
 import { en, zhCN } from "../i18n/messages";
 import { DEFAULT_PET, type PetPrefs } from "../pet/look";
+import { DEFAULT_PREFS } from "./prefs";
 import { SKILL_COMMAND, SettingsScreen } from "./SettingsScreen";
 
 function Settings({
@@ -19,8 +20,11 @@ function Settings({
   initialPet = DEFAULT_PET,
   onNotifyMessages = vi.fn(),
   onOpenRuntimeFolder = vi.fn(),
+  onAutostart = vi.fn(),
+  autostart = false as boolean | null,
 }) {
   const [notifyMessages, setNotifyMessages] = useState(true);
+  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [appearance, setAppearance] = useState<Appearance>(DEFAULT_APPEARANCE);
   const [pet, setPet] = useState<PetPrefs>(initialPet);
   return (
@@ -51,6 +55,15 @@ function Settings({
         onReloadAvatars={() => {}}
         onOpenAvatarsFolder={() => {}}
         onOpenRuntimeFolder={onOpenRuntimeFolder}
+        onSignOut={() => {}}
+        prefs={prefs}
+        onPrefs={setPrefs}
+        developerDetails={false}
+        onDeveloperDetails={() => {}}
+        autostart={autostart}
+        onAutostart={onAutostart}
+        clickThrough={false}
+        onClickThrough={() => {}}
       />
     </I18nProvider>
   );
@@ -276,5 +289,34 @@ describe("SettingsScreen's pet section", () => {
     render(<Settings />);
     expect(screen.getByText(en.settings.pet.desktopOnly)).toBeTruthy();
     expect(screen.queryByText(SKILL_COMMAND)).toBeNull();
+  });
+
+  it("keeps quiet hours, and shows the times only while they are on", async () => {
+    const user = userEvent.setup();
+    render(<Settings />);
+    const more = en.settings.more;
+    expect(screen.queryByLabelText(more.quietFrom)).toBeNull();
+    await user.click(screen.getByRole("switch", { name: more.quietHours }));
+    expect((screen.getByLabelText(more.quietFrom) as HTMLInputElement).value).toBe("23:00");
+    expect((screen.getByLabelText(more.quietTo) as HTMLInputElement).value).toBe("08:00");
+  });
+
+  it("starts at login when asked, and says it only works in the desktop app elsewhere", async () => {
+    const user = userEvent.setup();
+    const onAutostart = vi.fn();
+    const { unmount } = render(<Settings onAutostart={onAutostart} />);
+    await user.click(screen.getByRole("switch", { name: en.settings.more.autostart }));
+    expect(onAutostart).toHaveBeenCalledWith(true);
+    unmount();
+    render(<Settings autostart={null} />);
+    expect(screen.getByText(en.settings.more.autostartDesktopOnly)).toBeTruthy();
+  });
+
+  it("sets the pet's size", async () => {
+    const user = userEvent.setup();
+    const onPet = vi.fn();
+    render(<Settings onPet={onPet} />);
+    await user.click(within(screen.getByRole("radiogroup", { name: en.settings.more.size })).getByRole("radio", { name: en.pet.menu.sizes.small }));
+    expect(onPet).toHaveBeenLastCalledWith({ ...DEFAULT_PET, size: "small" });
   });
 });

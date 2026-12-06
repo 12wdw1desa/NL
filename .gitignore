@@ -23,6 +23,7 @@
 /dist/
 node_modules/
 /web/stage/dist/
+/web/gateway/dist/
 
 # Desktop app frontend build output.
 /apps/desktop/dist/

@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { ArrowUp, Mic, Paperclip, Square, TextQuote, X } from "lucide-react";
 import { Tooltip } from "radix-ui";
 import { useI18n } from "../i18n/I18n";
-import { IconButton } from "../ui/Button";
+import { IconButton } from "@nl/ui/Button";
 import type { Quote } from "./model";
 import styles from "./Composer.module.css";
 

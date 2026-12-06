@@ -128,30 +128,23 @@ describe("characterState", () => {
     blocks: [],
     contextUsed: 0,
   };
-  const approval: Block = {
-    kind: "approval",
-    id: "ap",
-    request: { id: "a1", action: "buy", device: "Laptop", reason: "spends", arguments: "{}" },
-  };
   const question: Block = { kind: "question", id: "qu", question: { id: "q1", text: "Which?", options: [{ label: "A" }] } };
 
-  it("puts what waits on the user first: an approval, then a question, then a device, then a running turn", () => {
+  it("puts a question first, then an offline device, then a running turn", () => {
     const working = { ...base, activity: { text: "Working" } };
-    expect(characterState(base)).toBe("idle");
-    expect(characterState(working)).toBe("working");
-    expect(characterState({ ...working, waitsForDevice: true })).toBe("device");
     expect(characterState({ ...working, waitsForDevice: true, blocks: [question] })).toBe("question");
-    expect(characterState({ ...working, waitsForDevice: true, blocks: [question, approval] })).toBe("approval");
+    expect(characterState({ ...working, waitsForDevice: true })).toBe("device");
+    expect(characterState(working)).toBe("working");
+    expect(characterState(base)).toBe("idle");
   });
 
-  it("stops waiting once the approval and the question are answered, and an archived session is idle", () => {
+  it("stops waiting once the question is answered, and an archived session is idle", () => {
     const answered: Block[] = [
-      { ...approval, request: { id: "a1", action: "buy", device: "Laptop", reason: "spends", arguments: "{}", decision: "denied" } },
       { kind: "question", id: "qu", question: { id: "q1", text: "Which?", options: [{ label: "A" }], answer: { skipped: true } } },
     ];
     expect(characterState({ ...base, blocks: answered })).toBe("idle");
     expect(pendingQuestion({ ...base, blocks: answered })).toBeUndefined();
     expect(pendingQuestion({ ...base, blocks: [question] })?.id).toBe("q1");
-    expect(characterState({ ...base, archived: true, blocks: [approval] })).toBe("idle");
+    expect(characterState({ ...base, archived: true, blocks: [question] })).toBe("idle");
   });
 });

@@ -7,7 +7,7 @@
 
 import { Copy, Pin, PinOff, X } from "lucide-react";
 import { useI18n } from "../i18n/I18n";
-import { IconButton } from "../ui/Button";
+import { IconButton } from "@nl/ui/Button";
 import { formatDuration } from "../conversation/format";
 import { toolDisplayName, type ToolCall } from "../conversation/model";
 import styles from "./DetailPanel.module.css";

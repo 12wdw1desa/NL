@@ -2,6 +2,7 @@
 
 import "@nl/tokens/tokens.css";
 import "./app/global.css";
+import "@nl/ui/scrollbars.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";

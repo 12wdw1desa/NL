@@ -5,7 +5,7 @@ metadata:
   type: project
   scope: The harness core's tool surface on every node and provider, NL toolsets, MCP servers, and how tool calls appear in every UI
   status: active
-  last_verified: 2026-11-19
+  last_verified: 2026-12-06
 ---
 
 The harness offers the model one small, fixed set of tools and reaches every other tool through two of them: `tool_search` finds tools and `use_tool` calls them, on every provider. The rules are M5 and M6 in [[architecture-invariants]]; this entry explains the parts and the reasons, and marks what is still the agent's proposal.
@@ -25,11 +25,12 @@ Nothing the model sees grows with the number of toolsets or devices that exist.
 The core tools (working names; the Stage 3 design note fixes names and schemas):
 
 - `message`: the only way to talk to the user; it streams into a bubble (M5).
-- `ask`: asks the user a question, with options and whether one or several may be picked, and waits for the answer; it renders as a question card, and the user may answer in their own words or skip *(user, 2026-11-19: "向用户提问的功能，这个实则在harness里很常见")*. How it shows is in [docs/design/ui.md](../../docs/design/ui.md), section 4.13.
+- `ask`: asks the user a question and waits for the answer; it renders as a question card, and the user may answer in their own words or skip *(user, 2026-11-19: "向用户提问的功能，这个实则在harness里很常见")*. *(user, 2026-12-06)* A question comes in several forms, among them options (one or several) with Something else, a single text box, and a choice of two. One of them is a confirmation, which takes the place the approval had: the character asks whether it may go ahead with one action, and the question shows with the card the approval used to have. Whether to ask is the character's own decision, guided by the user's habits; nothing requires it (product rule 11). The full set of forms and how each shows are in [docs/design/ui.md](../../docs/design/ui.md), section 4.13.
 - `finish`: the only way to end a turn (M5). When the turn sent no message, or its last tool call before finish was not a message, finish must carry an explicit silence argument whose value names that case; otherwise the harness refuses it with an error the model sees.
 - `read`, `write`, `edit`, `glob`, `grep`: the base file tools *(user, 2026-11-18)*. `glob` finds files by path pattern, newest first, and also lists folders; `grep` searches file contents by regular expression and returns matching lines, matching files, or counts. The names and their meaning follow Claude Code and OpenCode, which DeepSeek documents integrations with, so the model already knows them. They act on this node only: paths under `/memory/` are the shared file system, `/compacts/` is its read-only folder, the session's output folder holds its tool outputs, and other paths are files of this node. Memory needs no tools of its own, because memory is files (S3).
 - `web_search`, `web_fetch`: through the gateway's proxy (E5). DeepSeek offers these as server tools ([[deepseek-reference-provider]]); the adapter decides how to map them.
 - `tool_search` and `use_tool`.
+- `mark` and `compact`: the context tools *(user, 2026-12-05)*. `mark` summarizes the stretch since the previous mark and appends the summary without removing anything; `compact` summarizes the whole context and starts a new prefix, and can stop the loop (then with `finish` in the same response). Both take either an `instruction` for the summarizing fork or the `summary` itself. Details and the four framings of summaries are in [docs/design/0003](../../docs/design/0003-modules-entries-and-context-tools.md), section 4.
 
 ## Toolsets
 
@@ -45,7 +46,7 @@ The core tools (working names; the Stage 3 design note fixes names and schemas):
 - The catalog is live: tools appear when their node comes online or their toolset is installed, and disappear when the node goes offline or the toolset is removed. Replays stay exact because search results are recorded as tool results (E3). A call that races a node going offline fails with a clear error.
 - `use_tool(tool, args)` runs only tools whose definitions the model has seen in this session. Calling an unseen tool returns its definition, and the model calls again. Arguments are checked against the definition, and an error returns the correct definition. If the definition changed since the model saw it, the call fails and returns the new one.
 - The tools found in a session are recorded at compaction, and the new prefix carries their signatures, within a bound, so the model need not search again. Claude Code keeps its discovered tools across compaction the same way.
-- A preset agent, the tool finder, takes a vague need and explores the catalog in its own context with catalog tools of its own *(user, 2026-11-18)*: listing categories, toolsets, and tools, searching, and reading definitions. Its context starts small and is thrown away once it answers, so it can read whole categories. It returns recommended tool ids with reasons. The main agent then loads and calls them, so approvals stay with the main agent. It is the first of the harness's preset agent types.
+- A preset agent, the tool finder, takes a vague need and explores the catalog in its own context with catalog tools of its own *(user, 2026-11-18)*: listing categories, toolsets, and tools, searching, and reading definitions. Its context starts small and is thrown away once it answers, so it can read whole categories. It returns recommended tool ids with reasons. The main agent then loads and calls them, so every call passes the main agent's policy check (T7). It is the first of the harness's preset agent types.
 
 ## Tool output files
 
@@ -57,7 +58,7 @@ Three problems reported against Claude Code's version shape the rules:
 - Output files belong to their session: they are exported and deleted with it (S9) and never copied into logs (T9). Nothing accumulates after a session is deleted.
 - Reading the session's own output folder is always allowed by policy, and every agent that can receive a cut output has `read` and `grep`.
 
-Open points for the Stage 3 and Stage 5 design notes: where a node with little storage, such as an ESP32, keeps its output files; how large a remote tool's output may be before the remote node stops sending it. A remote tool's output comes back to the calling session and is saved there like any other output.
+Open points for the Stage 3 and Stage 5 design notes (a microcontroller keeps no output files: it runs no session, user 2026-12-05): how large a remote tool's output may be before the remote node stops sending it. A remote tool's output comes back to the calling session and is saved there like any other output.
 
 ## Names and display
 

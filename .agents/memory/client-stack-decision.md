@@ -5,10 +5,10 @@ metadata:
   type: project
   scope: Mobile and desktop clients, including the desktop pet
   status: active
-  last_verified: 2026-11-18
+  last_verified: 2026-12-06
 ---
 
-Mobile is Flutter (apps/client, Android and iOS only) with the Rust core bridged by flutter_rust_bridge v2. Desktop is one Tauri 2 app (apps/desktop): a main window and a transparent desktop pet window, with nl-node to be embedded in the Tauri backend. Both render the character through web/stage. The layout is described in [docs/architecture.md](../../docs/architecture.md); this entry keeps what was rejected and why.
+Mobile is Flutter (apps/client, Android and iOS only) with the Rust core bridged by flutter_rust_bridge v2. Desktop is one Tauri 2 app (apps/desktop): a main window and a transparent desktop pet window, with the link, the loop, and the harness to be embedded in the Tauri backend ([0003](../../docs/design/0003-modules-entries-and-context-tools.md)). Both render the character through web/stage. The layout is described in [docs/architecture.md](../../docs/architecture.md); this entry keeps what was rejected and why.
 
 **Why:**
 - React Native was rejected because the user observed agents stalling for a long time on its environment setup (see [[tech-choice-criteria]]).

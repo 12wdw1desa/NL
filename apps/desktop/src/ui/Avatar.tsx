@@ -12,8 +12,6 @@
  *   its gaze, settles like jelly, smiles with ^ ^ eyes and a sparkle, and
  *   winks;
  * - "working": it hops without a pause, squinting as it lands;
- * - "approval": waiting for the user's OK, it bobs as if knocking, with
- *   hopeful wide eyes and a "!" bubble;
  * - "question": waiting for the user's answer, it tilts its head from side
  *   to side, one eye narrowed, with a swaying "?" bubble;
  * - "device": waiting for a device to come online, it dozes, eyes shut and
@@ -38,7 +36,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import styles from "./Avatar.module.css";
 
-export type AvatarCue = "idle" | "working" | "approval" | "question" | "device" | "listening";
+export type AvatarCue = "idle" | "working" | "question" | "device" | "listening";
 
 /** Something the ball plays once, on top of its state: "joy", a jump for joy. */
 export type AvatarPlay = "joy";
@@ -142,15 +140,11 @@ export function Avatar({ size, cue = "idle", play, label }: { size: number; cue?
             </Art>
           </Layer>
         </Layer>
-        {/* The thought bubble of the waiting states: "!" for an approval, "?" for a question, "z" for a device. */}
+        {/* The thought bubble shows "?" for a question and "z" for a device. */}
         <Layer className={styles.bubble}>
           <Art>
             <circle className={styles.bubbleBody} cx="33.6" cy="6.6" r="6.2" />
             <circle className={styles.bubbleBody} cx="27.9" cy="12.6" r="1.5" />
-            <g className={styles.alert}>
-              <path className={styles.glyph} d="M33.6 3.4V7.4" />
-              <circle className={styles.glyphDot} cx="33.6" cy="9.7" r="0.95" />
-            </g>
             <g className={styles.ask}>
               <path className={styles.glyph} d="M31.8 4.9Q31.9 3.2 33.6 3.2Q35.4 3.2 35.4 4.8Q35.4 5.9 34.3 6.4Q33.6 6.8 33.6 7.7" />
               <circle className={styles.glyphDot} cx="33.6" cy="9.8" r="0.9" />

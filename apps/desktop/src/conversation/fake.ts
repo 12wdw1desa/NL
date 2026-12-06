@@ -12,7 +12,7 @@
  *   this laptop, the home server, and the phone (offline), and existing ones
  *   that accept tasks ("photos" on the study desktop, "hike" on this laptop);
  * - "hike", with working text, thinking, tool calls (local, remote, cut), a
- *   memory marker, and an approval that waits;
+ *   memory marker, and a completed bus booking;
  * - "photos", which stopped to ask the user a question (4.13);
  * - "presentation", a plain chat that does not accept tasks;
  * - an archive of earlier sessions to carry on from.
@@ -81,7 +81,7 @@ const text = {
     downloadsTitle: "Sort the Downloads folder",
     downloadsTask:
       "Sort the Downloads folder by type: documents, images, installers, and archives in a folder each. Move installers untouched for 30 days to \"To delete\" instead of deleting them.",
-    downloadsPlan: "List the folder, then group by extension. Deleting needs approval, so old installers only move to \"To delete\".",
+    downloadsPlan: "List the folder, then group by extension. Old installers only move to \"To delete\", as you asked.",
     downloadsMoving: "Moving files…",
     items214: "214 items",
     files38: "38 files",
@@ -117,14 +117,11 @@ const text = {
     m2: "Your notes say you wanted to try the Jiuxi trail. Saturday morning would be perfect for it.",
     remembered: "Wants to hike the Jiuxi trail on a sunny weekend",
     busTask: "Book one seat on the 8:30 bus from Hangzhou East to Jiuxi on Saturday.",
-    w2: "Booking spends money, so it needs approval.",
-    action: "buy a bus ticket",
-    waiting: "Waiting for your approval…",
-    seats: "2 seats left",
+    w2: "Booking one seat on the 8:30 bus.",
+    seatBooked: "1 seat booked",
     results: "6 results",
     lines: "42 lines",
     allowedReply: "Done: one seat on the 8:30 bus on Saturday.",
-    deniedReply: "All right, I won't book it. Let me know if you'd like another time.",
 
     miaTitle: "Message Mia",
     miaTask: "Tell Mia: we're hiking the Jiuxi trail on Saturday morning, taking the 8:30 bus. Ask if she wants to come.",
@@ -199,7 +196,7 @@ const text = {
     downloadsTitle: "整理下载文件夹",
     downloadsTask:
       "把下载文件夹按类型整理：文档、图片、安装包、压缩包各放一个文件夹。30 天没动过的安装包挪到「待删除」，不要直接删。",
-    downloadsPlan: "先列出下载文件夹，再按扩展名分组。删除需要批准，所以旧安装包只挪到「待删除」。",
+    downloadsPlan: "先列出下载文件夹，再按扩展名分组。旧安装包按你说的只挪到「待删除」。",
     downloadsMoving: "正在移动文件…",
     items214: "214 项",
     files38: "38 个文件",
@@ -234,14 +231,11 @@ const text = {
     m2: "你的笔记里写着想走九溪那条线，周六上午去正好。",
     remembered: "想在晴朗的周末走九溪线",
     busTask: "订周六 8:30 杭州东站到九溪的车，一个座位。",
-    w2: "订票要花钱，需要批准。",
-    action: "买一张车票",
-    waiting: "等待你的批准…",
-    seats: "剩 2 个座位",
+    w2: "订一个周六 8:30 那班车的座位。",
+    seatBooked: "已订 1 个座位",
     results: "6 条结果",
     lines: "42 行",
     allowedReply: "订好了：周六 8:30 那班车的一个座位。",
-    deniedReply: "好的，那就先不订。想换时间的话告诉我。",
 
     miaTitle: "给米娅发消息",
     miaTask: "告诉米娅：周六上午去九溪徒步，坐 8:30 的车，问她要不要一起。",
@@ -320,8 +314,8 @@ interface Live {
   /** The session's append-only record (record.ts). */
   record: SessionRecord;
   /**
-   * Blocks that changed after they were appended: an approval or a question
-   * answered, a call cancelled, a message that cut in taken up. A real record
+   * Blocks that changed after they were appended: a question answered,
+   * a call cancelled, a message that cut in taken up. A real record
    * appends such changes as events that the view folds into the block; the
    * fake keeps the folded block.
    */
@@ -369,7 +363,7 @@ function scripted(t: Texts): Scripted[] {
       id: "d4",
       title: t.dBus,
       session: { id: "hike", title: t.hikeTitle, created: false, kind: "device", device: t.laptop },
-      status: "approval",
+      status: "done",
     },
     {
       id: "d5",
@@ -421,7 +415,7 @@ function scripted(t: Texts): Scripted[] {
         cut: true,
         device: t.laptop,
         input: '{ "url": "https://weather.com.cn/hangzhou" }',
-        output: "Sat 22 Nov: cloudy, then sunny. 18–24 °C. Wind NE 2.\nSun 23 Nov: overcast, rain from 14:00 (70%). 15–19 °C.\n…",
+        output: "Sat 21 Nov: cloudy, then sunny. 18–24 °C. Wind NE 2.\nSun 22 Nov: overcast, rain from 14:00 (70%). 15–19 °C.\n…",
       }),
     },
     {
@@ -449,28 +443,18 @@ function scripted(t: Texts): Scripted[] {
       id: "t5",
       call: tool({
         id: "t5",
-        name: { toolset: "Bus", tool: "Search", argument: '"Hangzhou → Jiuxi, Sat 08:30"' },
+        name: { toolset: "Bus", tool: "Book", argument: '"Hangzhou → Jiuxi, Sat 08:30"' },
         category: "booking",
         status: "done",
-        summary: t.seats,
+        summary: t.seatBooked,
         durationMs: 800,
         device: t.laptop,
         startedAt: "09:31:06",
-        input: '{ "from": "Hangzhou East", "to": "Jiuxi", "departure": "2026-11-22T08:30" }',
-        output: "08:30 Hangzhou East → Jiuxi, ¥28, 2 seats left",
+        input: '{ "from": "Hangzhou East", "to": "Jiuxi", "departure": "2026-11-21T08:30", "seats": 1 }',
+        output: '{ "seatsBooked": 1, "total": "¥28" }',
       }),
     },
-    {
-      kind: "approval",
-      id: "a1",
-      request: {
-        id: "a1",
-        action: t.action,
-        device: t.laptop,
-        reason: "spends",
-        arguments: '{\n  "route": "Hangzhou East → Jiuxi",\n  "departure": "2026-11-22 08:30",\n  "seats": 1,\n  "price": "¥28"\n}',
-      },
-    },
+    { kind: "message", id: "m3", text: t.allowedReply, time: "09:31" },
   ];
 
   const move = (id: string, argument: string, status: ToolCall["status"], summary?: string) =>
@@ -561,10 +545,11 @@ function scripted(t: Texts): Scripted[] {
       deviceId: "laptop",
       idleFor: 0,
       // One response searched and read three things at once; the next sent two messages.
+      // The booking call shares a step with its working text; its result is reported in the next step.
       steps: [
         ["th1", "w1", "t1", "t2", "t3"],
         ["m1", "m2"],
-        ["w2", "t5", "a1"],
+        ["w2", "t5"],
       ],
       conversation: session(
         {
@@ -574,7 +559,6 @@ function scripted(t: Texts): Scripted[] {
           device: t.laptop,
           contextUsed: 0.62,
           blocks: hike,
-          activity: { text: t.waiting },
         },
         t,
       ),
@@ -789,7 +773,6 @@ function statusOf(live: Live, idleLimit: number): SessionStatus {
   const { conversation } = live;
   const state = characterState(conversation);
   switch (state) {
-    case "approval":
     case "question":
     case "device":
       return { kind: state };
@@ -893,7 +876,7 @@ export function createFakeSource(locale: Locale): SessionSource {
     item.reply = undefined;
     fold(
       item,
-      (block) => block.kind === "tool" && (block.call.status === "running" || block.call.status === "waiting"),
+      (block) => block.kind === "tool" && block.call.status === "running",
       (block) => (block.kind === "tool" ? { ...block, call: { ...block.call, status: "cancelled" } } : block),
     );
     item.meta = { ...item.meta, waitsForDevice: false, activity: undefined };
@@ -956,19 +939,6 @@ export function createFakeSource(locale: Locale): SessionSource {
       if (!item) return;
       stopTurn(item);
       refresh(item);
-    },
-    answer(id, approvalId, decision) {
-      const item = live.get(id);
-      if (!item) return;
-      fold(
-        item,
-        (block) => block.kind === "approval" && block.request.id === approvalId,
-        (block) => (block.kind === "approval" ? { ...block, request: { ...block.request, decision } } : block),
-      );
-      item.idleFor = 0;
-      thinking(item);
-      refresh(item);
-      reply(item, decision === "allowed" ? t.allowedReply : t.deniedReply);
     },
     answerQuestion(id, questionId, answer) {
       const item = live.get(id);
@@ -1061,8 +1031,8 @@ export function createFakeSource(locale: Locale): SessionSource {
     branch(id) {
       const item = live.get(id);
       if (!item) return id;
-      // A turn that runs or waits (for an approval, an answer, or its device) has not finished its
-      // step, so the branch starts at the checkpoint before that step.
+      // A turn that runs or waits for an answer or its device has not finished its step,
+      // so the branch starts at the checkpoint before that step.
       const head = headOf(item.record);
       const unfinished = characterState(item.conversation) !== "idle";
       const at = unfinished && head !== null ? (checkpointBefore(item.record, head) ?? null) : head;

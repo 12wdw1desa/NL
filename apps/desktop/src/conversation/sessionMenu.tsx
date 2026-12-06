@@ -2,13 +2,13 @@
  * A session's actions (UI design note, section 4.15), built once and shared
  * by its row in the sidebar, its entry in the archive, and the header's
  * menu: Branch, Carry on, Summarize now (not while a turn runs or waits for
- * an approval, an answer, or its device), Settings, and Archive, which is
+ * an answer or its device), Settings, and Archive, which is
  * End session. An archived session can only be carried on.
  */
 
 import { Archive, GitBranch, ListCollapse, MessageSquarePlus, Settings2 } from "lucide-react";
 import type { Messages } from "../i18n/messages";
-import { menuItem, separator, type MenuEntry } from "../ui/Menu";
+import { menuItem, separator, type MenuEntry } from "@nl/ui/Menu";
 import { characterState } from "./model";
 import type { SessionSource } from "./source";
 

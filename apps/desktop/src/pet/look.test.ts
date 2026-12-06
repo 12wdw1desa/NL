@@ -58,9 +58,9 @@ describe("pet settings", () => {
   it("read back what was saved, and take the default for anything unknown", () => {
     const store = new Map<string, string>();
     const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) };
-    savePetPrefs({ shown: false, mode: "live2d", light: "cat", live2d: "whale" }, storage);
+    savePetPrefs({ shown: false, mode: "live2d", light: "cat", live2d: "whale", size: "large" }, storage);
     expect(store.has(PET_KEY)).toBe(true);
-    expect(loadPetPrefs(storage)).toEqual({ shown: false, mode: "live2d", light: "cat", live2d: "whale" });
+    expect(loadPetPrefs(storage)).toEqual({ shown: false, mode: "live2d", light: "cat", live2d: "whale", size: "large" });
     expect(parsePetPrefs("not json")).toEqual(DEFAULT_PET);
     expect(parsePetPrefs(JSON.stringify({ mode: "3d", light: 5, live2d: "" }))).toEqual(DEFAULT_PET);
     expect(parsePetPrefs(null)).toEqual(DEFAULT_PET);

@@ -9,7 +9,7 @@ English | [简体中文](README.zh-CN.md)
 
 NL (NaiLongMeow) is an open-source, distributed agent harness built for companionship. One character lives across your desk, your phone, and the small devices around your home, an ESP32 on the bookshelf for instance, and remembers you on every one of them. It is programmable, but company and play come first.
 
-**Status:** early days. Great oaks from little acorns grow, and this one is still an acorn: the repository holds project skeletons for every part, CI, and a release pipeline, but nothing is usable yet.
+**Status:** early days. Great oaks from little acorns grow, and this one is still an acorn: the repository holds project skeletons for every part, CI, a release pipeline, and a desktop prototype that runs on scripted data, but there is no working companion yet.
 
 ## Design at a glance
 
@@ -17,13 +17,15 @@ NL (NaiLongMeow) is an open-source, distributed agent harness built for companio
 >
 > — Alfred, Lord Tennyson, "Ulysses"
 
-These decisions are settled, though most are not implemented yet. [docs/architecture.md](docs/architecture.md) (in Chinese) gives the full reasoning.
+These decisions are settled, though most are not implemented yet. [docs/architecture.md](docs/architecture.md) gives the full design.
 
-- **One character, many bodies.** Desktop, mobile, and microcontroller speak the same protocol and declare what they can do, so any part can be replaced or rewritten on its own.
-- **Light where it must be, heavy where it can be.** Small is beautiful: an ESP32 only senses, acts, and handles audio, while LLM inference, speech recognition and synthesis, long-term memory, and sub-agents run on stronger nodes. Desktop and cloud run the same `nl-node` and divide the work by declared capability, not by device type.
-- **Direct first, relay last.** Two nodes try the local network, then a public address, port mapping, and hole punching, and fall back to the gateway's relay only when every direct route has failed. Microcontrollers try just the local network and the relay.
-- **Private by default.** Traffic between nodes is end-to-end encrypted, so even a relaying gateway cannot read the conversation. API keys stay in the gateway and never reach a device.
-- **Characters as asset packs.** Character models ship as separate, verified asset packs. Live2D, whose runtime is proprietary, never enters this repository.
+- **One character, one loop on every end.** Desktop, server, phone, and ESP32 all run the same agent loop over one shared protocol and declare what they can do, so any end can be replaced or rewritten on its own. Desktop, phone, and server run the harness above the loop; an ESP32 has no room for it, so its harness (sessions, memory, and tools) runs at the gateway.
+- **Distributed means sharing what nodes have.** Any node can call another node's tools, hand work to a sub-agent running on another node, or use a remote environment, such as a temporary Linux machine for a development task.
+- **Execution on nodes, memory at the center.** Sessions run on nodes: a device session keeps its append-only JSONL on its device (at the gateway for an ESP32), and a shared session keeps it at the gateway and runs each turn on whichever device you are using. Durable memory and every conversation summary live in one shared file system per account behind the gateway, so conversations carry over across devices without synchronizing transcripts.
+- **Trusted gateway, sealed accounts.** Every node signs in to a gateway. Its service core makes every model request with the API keys in its encrypted vault, so devices know no provider; it also hosts the shared file system, delivers notices, routes calls between nodes, and runs your routines while your devices are off. Accounts are strictly sealed from one another, connections are encrypted in transit, and the whole stack, gateway included, can be self-hosted.
+- **Gateway first, direct routes last.** Nodes reach each other through the gateway; direct routes between nodes are an optimization added later.
+- **No approval prompts.** NL never asks you to approve what the character does or to review it for safety; automatic checks outside the model take care of that.
+- **Avatars you bring, tools out of process.** Third-party tools run as MCP servers outside the node process, never as code loaded into it. You add avatars yourself, as folders in a published format (images, Live2D models, or sandboxed code pages) that an agent can convert and check. NL ships neither restricted character art nor Live2D's proprietary runtime, which you install separately.
 
 ## Repository layout
 
@@ -35,19 +37,23 @@ These decisions are settled, though most are not implemented yet. [docs/architec
 |---|---|---|
 | `proto/` | Protocol definitions shared by every part | Protobuf (checked with buf) |
 | `crates/nl-proto` | Rust types for the protocol, `no_std` capable | Rust + prost |
-| `crates/nl-transport` | Connection setup: tries direct routes in order, relay last | Rust |
+| `crates/nl-transport` | Direct routes between nodes (Stage 8); a skeleton for now | Rust |
 | `crates/nl-assets` | File rules and checks of avatar packs and the Live2D runtime | Rust |
-| `crates/nl-node` | Harness node (shared by the desktop daemon and the cloud) | Rust + axum |
-| `crates/nl-gateway` | Cloud gateway | Rust + axum |
+| `crates/nl-node` | The server node: the loop and the harness, headless; a skeleton for now | Rust + axum |
+| `crates/nl-gateway` | The trusted gateway: sign-in, key vault, model service, shared file system, notices, call routing; a skeleton for now | Rust + axum |
 | `apps/desktop` | Desktop app: main window and desktop pet window | Tauri 2 (React + TypeScript, Rust) |
 | `apps/client` | Mobile app (Android, iOS) | Flutter |
-| `web/stage` | Avatar renderer: light (images) and Live2D, shared by desktop and mobile | TypeScript + Vite |
+| `web/stage` | Avatar renderer: light (images and sandboxed code) and Live2D, used by the desktop app and later the phone | TypeScript + Vite |
 | `skills/nl-avatar` | Agent skill that turns art into an avatar pack, with the pack format and its checker ([avatars](docs/avatars.md)) | TypeScript (Node) |
+| `web/ui` | React components shared by the desktop windows and the gateway's sites | React + TypeScript |
+| `web/gateway` | The gateway's user site and admin site, embedded in the gateway | React + TypeScript + Vite |
 | `web/tokens` | Design tokens for the web code, and the generator that writes every platform's copy during the build | TypeScript |
 | `design/` | The design tokens: the one source of colors, type, spacing, and motion for every UI | JSON (W3C design tokens) |
 | `firmware/esp32` | ESP32-S3 firmware | Rust + ESP-IDF |
 | `docker/` | Container images for the node and gateway | distroless |
 | `tooling/` | Scripts such as the version check | Bash |
+
+Stage 3 adds the crates of the link, the loop, and the harness (`nl-link`, `nl-core`, `nl-harness`), and Stage 4 the shared file system's (`nl-fs`); see [docs/architecture.md](docs/architecture.md#modules).
 
 ## Development setup
 

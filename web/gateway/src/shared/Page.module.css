@@ -1,0 +1,583 @@
+/*
+ * The look both sites share, from the design tokens only, as the desktop
+ * windows' screens have: a reading-width column, titled sections, cards of
+ * rows, stat tiles, and dialogs that float with the popover shadow.
+ */
+
+/* The brand: a small ball with two eyes, in the character's colors (UI design note, section 10). */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nl-space-2);
+  font-size: var(--nl-type-ui-strong-font-size);
+  font-weight: var(--nl-font-weight-semibold);
+}
+
+.ball {
+  position: relative;
+  display: inline-block;
+  width: 22px;
+  height: 20px;
+  border-radius: 50% 50% 46% 46%;
+  background: radial-gradient(circle at 35% 30%, var(--nl-character-shine), var(--nl-character-body) 45%, var(--nl-character-body-shade));
+}
+
+.ball i {
+  position: absolute;
+  top: 8px;
+  width: 3px;
+  height: 4px;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-character-eye);
+}
+
+.ball i:first-child {
+  left: 6px;
+}
+
+.ball i:last-child {
+  right: 6px;
+}
+
+.site {
+  padding: 1px var(--nl-space-2);
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-accent-soft);
+  color: var(--nl-color-accent-text);
+  font-size: var(--nl-type-caption-font-size);
+  font-weight: var(--nl-font-weight-medium);
+}
+
+.demo {
+  align-self: flex-start;
+  padding: 2px var(--nl-space-2);
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-surface-sunken);
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+}
+
+/* Screens */
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-6);
+  width: 100%;
+  max-width: var(--nl-layout-reading-width);
+  margin: 0 auto;
+  padding: var(--nl-space-8) var(--nl-space-6) var(--nl-space-12);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--nl-space-3);
+}
+
+.topText {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--nl-space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--nl-type-headline-font-size);
+  font-weight: var(--nl-type-headline-font-weight);
+  line-height: var(--nl-type-headline-line-height);
+}
+
+.intro {
+  margin: 0;
+  color: var(--nl-color-ink-secondary);
+}
+
+.loading {
+  margin: 0;
+  color: var(--nl-color-ink-tertiary);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-2);
+}
+
+.sectionTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nl-space-3);
+  min-height: var(--nl-size-control-sm);
+}
+
+.heading {
+  margin: 0;
+  color: var(--nl-color-ink-secondary);
+  font-size: var(--nl-type-ui-strong-font-size);
+  font-weight: var(--nl-type-ui-strong-font-weight);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-default);
+  border-radius: var(--nl-radius-lg);
+  background: var(--nl-color-surface-raised);
+}
+
+/* A card that holds a form or text rather than rows. */
+.panel {
+  composes: card;
+  gap: var(--nl-space-4);
+  padding: var(--nl-space-5);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nl-space-3);
+  padding: var(--nl-space-3) var(--nl-space-4);
+}
+
+.row + .row {
+  border-top: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+}
+
+.rowIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--nl-radius-md);
+  background: var(--nl-color-surface-sunken);
+  color: var(--nl-color-ink-secondary);
+}
+
+.rowIcon svg {
+  width: var(--nl-size-icon-md);
+  height: var(--nl-size-icon-md);
+}
+
+.rowMain {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nl-space-2);
+  font-weight: var(--nl-font-weight-medium);
+}
+
+.rowMeta {
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nl-space-1);
+  margin-left: auto;
+}
+
+/* A small label beside a row's title: Online, Operator, Disabled. */
+.tag {
+  padding: 0 var(--nl-space-2);
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-surface-sunken);
+  color: var(--nl-color-ink-secondary);
+  font-size: var(--nl-type-caption-font-size);
+  font-weight: var(--nl-font-weight-regular);
+}
+
+.tagAccent {
+  composes: tag;
+  background: var(--nl-color-accent-soft);
+  color: var(--nl-color-accent-text);
+}
+
+.tagWarning {
+  composes: tag;
+  background: var(--nl-color-warning-soft);
+  color: var(--nl-color-warning-text);
+}
+
+/* Presence and health: a dot with its word beside it, never color alone. */
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-ink-disabled);
+}
+
+.dotOn {
+  composes: dot;
+  background: var(--nl-color-accent-fill);
+}
+
+.dotWarning {
+  composes: dot;
+  background: var(--nl-color-warning-icon);
+}
+
+.dotDanger {
+  composes: dot;
+  background: var(--nl-color-danger-fill);
+}
+
+/* A notice at the top of a screen, such as an enrollment announcement. */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nl-space-3);
+  padding: var(--nl-space-3) var(--nl-space-4);
+  border-radius: var(--nl-radius-lg);
+  background: var(--nl-color-warning-soft);
+  color: var(--nl-color-warning-text);
+}
+
+.banner svg {
+  flex: none;
+  width: var(--nl-size-icon-md);
+  height: var(--nl-size-icon-md);
+  color: var(--nl-color-warning-icon);
+}
+
+.banner p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+/* Stat tiles */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--nl-space-3);
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-1);
+  padding: var(--nl-space-4);
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-default);
+  border-radius: var(--nl-radius-lg);
+  background: var(--nl-color-surface-raised);
+}
+
+.tile dt {
+  color: var(--nl-color-ink-secondary);
+  font-size: var(--nl-type-caption-font-size);
+}
+
+.tile dd {
+  display: flex;
+  align-items: center;
+  gap: var(--nl-space-2);
+  margin: 0;
+  font-size: var(--nl-type-title-font-size);
+  font-weight: var(--nl-type-title-font-weight);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A limit: how much of it is used. */
+.meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-surface-sunken);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--nl-color-accent-fill);
+}
+
+.meterRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-2);
+  padding: var(--nl-space-4);
+}
+
+.meterRow + .meterRow {
+  border-top: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+}
+
+.meterLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--nl-space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.meterLabel span:last-child {
+  color: var(--nl-color-ink-secondary);
+}
+
+/* Forms */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-1);
+}
+
+.field label {
+  font-weight: var(--nl-font-weight-medium);
+}
+
+.input,
+.textarea,
+.select {
+  min-height: var(--nl-size-control-md);
+  padding: 0 var(--nl-space-3);
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-default);
+  border-radius: var(--nl-radius-md);
+  background: var(--nl-color-surface-raised);
+  color: var(--nl-color-ink-primary);
+}
+
+.textarea {
+  padding: var(--nl-space-2) var(--nl-space-3);
+  line-height: var(--nl-type-body-line-height);
+  resize: vertical;
+}
+
+.select {
+  min-height: var(--nl-size-control-sm);
+  padding: 0 var(--nl-space-2);
+}
+
+.input:read-only {
+  background: var(--nl-color-surface-sunken);
+  color: var(--nl-color-ink-secondary);
+}
+
+.input:focus,
+.textarea:focus {
+  border-color: var(--nl-color-focus);
+  outline: none;
+}
+
+.hint {
+  margin: 0;
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+}
+
+.error {
+  margin: 0;
+  color: var(--nl-color-danger-text);
+  font-size: var(--nl-type-caption-font-size);
+}
+
+/* Several fields side by side on a wide screen. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--nl-space-4);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nl-space-2);
+}
+
+/* Choices shown as cards: the sign-up policy. */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nl-space-2);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--nl-space-3);
+  padding: var(--nl-space-3) var(--nl-space-4);
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-default);
+  border-radius: var(--nl-radius-md);
+  background: var(--nl-color-surface-raised);
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--nl-color-accent-fill);
+  background: var(--nl-color-accent-soft);
+}
+
+.choice input {
+  accent-color: var(--nl-color-accent-fill);
+}
+
+/* Dialogs: over a dimmed page, with the popover shadow (section 3). */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--nl-color-scrim);
+}
+
+.dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 51;
+  width: min(440px, calc(100vw - 2 * var(--nl-space-6)));
+  max-height: calc(100vh - 2 * var(--nl-space-6));
+  overflow-y: auto;
+  padding: var(--nl-space-5);
+  border: var(--nl-border-width-hairline) solid var(--nl-color-line-subtle);
+  border-radius: var(--nl-radius-xl);
+  background: var(--nl-color-surface-overlay);
+  box-shadow: var(--nl-shadow-popover);
+  color: var(--nl-color-ink-primary);
+  transform: translate(-50%, -50%);
+}
+
+.dialogTitle {
+  margin: 0 0 var(--nl-space-3);
+  font-size: var(--nl-type-title-font-size);
+  font-weight: var(--nl-type-title-font-weight);
+}
+
+.dialogButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--nl-space-2);
+}
+
+/* A code to copy, such as an invitation. */
+.code {
+  padding: var(--nl-space-3);
+  border-radius: var(--nl-radius-md);
+  background: var(--nl-color-surface-sunken);
+  font-family: var(--nl-font-family-mono);
+  font-size: var(--nl-font-size-lg);
+  letter-spacing: 0.08em;
+  text-align: center;
+  user-select: all;
+}
+
+/* Bars of days: one series in the accent. */
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 140px;
+  padding: var(--nl-space-4) var(--nl-space-4) 0;
+}
+
+.bar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--nl-space-1);
+  height: 100%;
+}
+
+.bar span {
+  width: 100%;
+  min-height: 2px;
+  border-radius: var(--nl-radius-sm) var(--nl-radius-sm) 0 0;
+  background: var(--nl-color-accent-fill);
+}
+
+.barLabels {
+  display: flex;
+  gap: 6px;
+  padding: var(--nl-space-1) var(--nl-space-4) var(--nl-space-3);
+  color: var(--nl-color-ink-tertiary);
+  font-size: var(--nl-type-caption-font-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.barLabels span {
+  flex: 1;
+  text-align: center;
+}
+
+/* Long text from the operator: terms, privacy policy. */
+.prose {
+  margin: 0;
+  line-height: var(--nl-type-body-line-height);
+  white-space: pre-line;
+  user-select: text;
+}
+
+/* A group of fields with its legend, without the browser's frame. */
+.fieldset {
+  composes: form;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* A search field with its icon inside. */
+.searchBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.searchBox svg {
+  position: absolute;
+  left: var(--nl-space-3);
+  width: var(--nl-size-icon-sm);
+  height: var(--nl-size-icon-sm);
+  color: var(--nl-color-ink-tertiary);
+}
+
+.searchBox input {
+  flex: 1;
+  padding-left: calc(var(--nl-space-3) * 2 + var(--nl-size-icon-sm));
+}
+
+/* A person's initial, in place of an avatar picture. */
+.initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--nl-radius-full);
+  background: var(--nl-color-accent-soft);
+  color: var(--nl-color-accent-text);
+  font-weight: var(--nl-font-weight-semibold);
+}

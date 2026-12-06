@@ -11,7 +11,7 @@
  * kept on this device (sidebarLayout.ts).
  *
  * Each row shows the title and one status line: what the session is doing,
- * that it waits for approval, for an answer, or for its device, or that it
+ * that it waits for an answer or for its device, or that it
  * is idle, with the archive countdown, and for a dispatched task, where it
  * came from. A row's menu holds the session's actions (section 4.15).
  */
@@ -29,8 +29,8 @@ import {
   Search,
   Server,
   Settings,
+  Smile,
   MessageCircleQuestionMark,
-  ShieldQuestionMark,
   Smartphone,
   Speaker,
   WifiOff,
@@ -41,12 +41,12 @@ import { formatSpan } from "../conversation/format";
 import type { SessionKind } from "../conversation/model";
 import { useI18n } from "../i18n/I18n";
 import type { Device, SessionSource, SessionSummary } from "../conversation/source";
-import { ContextMenu, menuItem, type MenuEntry } from "../ui/Menu";
+import { ContextMenu, menuItem, type MenuEntry } from "@nl/ui/Menu";
 import { SHARED, loadLayout, orderGroups, saveLayout, type SidebarLayout } from "./sidebarLayout";
 import styles from "./Sidebar.module.css";
 
 /** The screens of the main window besides a session (section 5). */
-export type Screen = "session" | "archive" | "memory" | "tools" | "devices" | "usage" | "settings";
+export type Screen = "session" | "archive" | "character" | "memory" | "tools" | "devices" | "usage" | "settings";
 
 interface Props {
   source: SessionSource;
@@ -121,6 +121,7 @@ export function Sidebar({ source, selected, screen, onSelect, onScreen, menuFor,
 
   const nav: Array<{ screen: Screen; label: string; icon: ReactNode; count?: number }> = [
     { screen: "archive", label: t.sidebar.archive, icon: <Archive aria-hidden />, count: archive.length },
+    { screen: "character", label: t.sidebar.character, icon: <Smile aria-hidden /> },
     { screen: "memory", label: t.sidebar.memory, icon: <Brain aria-hidden /> },
     { screen: "tools", label: t.sidebar.tools, icon: <Wrench aria-hidden /> },
     { screen: "devices", label: t.sidebar.devicesScreen, icon: <MonitorSmartphone aria-hidden /> },
@@ -221,14 +222,6 @@ function Row({ item, current, onSelect }: { item: SessionSummary; current: boole
         <>
           <span className={styles.activity} aria-hidden />
           {status.text}
-        </>
-      );
-      break;
-    case "approval":
-      line = (
-        <>
-          <ShieldQuestionMark className={styles.attention} aria-hidden />
-          {t.sidebar.approval}
         </>
       );
       break;

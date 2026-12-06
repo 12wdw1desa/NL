@@ -64,11 +64,11 @@ describe("createFakeSource", () => {
     }
   });
 
-  it("derives each session's status: working, waiting for approval, an answer, or a device, or idle with a countdown", () => {
+  it("derives each session's status: working, waiting for an answer or a device, or idle with a countdown", () => {
     const source = createFakeSource("en");
     const status = (id: string) => source.list().find((item) => item.id === id)?.status;
     expect(status("downloads")).toMatchObject({ kind: "working" });
-    expect(status("hike")).toEqual({ kind: "approval" });
+    expect(status("hike")).toEqual({ kind: "idle", archivesInMinutes: AUTO_IDLE });
     expect(status("photos")).toEqual({ kind: "question" });
     expect(status("mia")).toEqual({ kind: "device" });
     expect(status("errands")).toEqual({ kind: "idle", archivesInMinutes: AUTO_IDLE - 4 });
@@ -99,17 +99,22 @@ describe("createFakeSource", () => {
 
   it("lets a message sent during a turn cut in at the next step", () => {
     const source = createFakeSource("en");
-    source.send("hike", "Also check Monday");
-    expect(source.conversation("hike")!.blocks.at(-1)).toMatchObject({ kind: "user", pending: true });
+    source.send("downloads", "Sort the archives too");
+    expect(source.conversation("downloads")!.blocks.at(-1)).toMatchObject({ kind: "user", pending: true });
   });
 
-  it("records the answer to an approval and continues the turn", () => {
-    const source = createFakeSource("en");
-    source.answer("hike", "a1", "allowed");
-    const approval = source.conversation("hike")!.blocks.find((block) => block.kind === "approval");
-    expect(approval?.kind === "approval" && approval.request.decision).toBe("allowed");
-    vi.advanceTimersByTime(FAKE_REPLY_DELAY_MS);
-    expect(source.conversation("hike")!.blocks.at(-1)?.kind).toBe("message");
+  it("finishes the bus booking and tells the user which seat was booked", () => {
+    for (const [locale, reply] of [
+      ["en", "Done: one seat on the 8:30 bus on Saturday."],
+      ["zh-CN", "订好了：周六 8:30 那班车的一个座位。"],
+    ] as const) {
+      const hike = createFakeSource(locale).conversation("hike")!;
+      expect(hike.blocks.slice(-2)).toMatchObject([
+        { kind: "tool", call: { name: { toolset: "Bus", tool: "Book" }, status: "done" } },
+        { kind: "message", text: reply },
+      ]);
+      expect(hike.activity).toBeUndefined();
+    }
   });
 
   it("records the answer to a question, picked or skipped, and continues the turn", () => {
@@ -258,15 +263,27 @@ describe("checkpoints and rewinding (note, sections 4.15 and 4.16)", () => {
 
   it("branches a session in the middle of a turn at the checkpoint before the unfinished step", () => {
     const source = createFakeSource("en");
-    const branch = source.branch("hike");
-    // The step that waits for approval (w2, t5, a1) is left out.
-    expect(ids(source, branch).at(-1)).toBe("rv-hike");
+    const branch = source.branch("photos");
+    // The branch includes the completed file move but not the unanswered question.
+    expect(ids(source, branch).at(-1)).toBe("p-t2");
     expect(source.conversation(branch)!.activity).toBeUndefined();
     // Still so once a rewind has stopped the turn and a restore brought the waiting step back.
-    source.rewind("hike", "t2");
+    source.rewind("photos", "p-t2");
+    source.restore("photos");
+    expect(source.conversation("photos")!.activity).toBeUndefined();
+    expect(ids(source, source.branch("photos")).at(-1)).toBe("p-t2");
+  });
+
+  it("branches after the booking reply and rewinds the booking call with its working text", () => {
+    const source = createFakeSource("en");
+    const booked = source.conversation("hike")!.blocks;
+    expect(source.conversation(source.branch("hike"))!.blocks).toEqual(booked);
+    source.rewind("hike", "m3");
+    expect(ids(source, "hike").slice(-2)).toEqual(["t5", "rewound-t5"]);
+    source.rewind("hike", "t5");
+    expect(ids(source, "hike").slice(-2)).toEqual(["rv-hike", "rewound-rv-hike"]);
     source.restore("hike");
-    expect(source.conversation("hike")!.activity).toBeUndefined();
-    expect(ids(source, source.branch("hike")).at(-1)).toBe("rv-hike");
+    expect(source.conversation("hike")!.blocks).toEqual(booked);
   });
 
   it("carries on from a live session's summary, and leaves the session live and as it was", () => {
@@ -287,14 +304,14 @@ describe("checkpoints and rewinding (note, sections 4.15 and 4.16)", () => {
     source.compact("presentation");
     expect(source.conversation("presentation")!.blocks.at(-1)?.kind).toBe("summarized");
     expect(source.conversation("presentation")!.contextUsed).toBeLessThan(0.18);
-    const hike = source.conversation("hike");
-    source.compact("hike");
-    expect(source.conversation("hike")).toBe(hike);
-    // A turn stopped while its approval waits is still unfinished.
-    source.stop("hike");
-    const stopped = source.conversation("hike");
-    source.compact("hike");
-    expect(source.conversation("hike")).toBe(stopped);
+    const photos = source.conversation("photos");
+    source.compact("photos");
+    expect(source.conversation("photos")).toBe(photos);
+    // A turn stopped while its question waits is still unfinished.
+    source.stop("photos");
+    const stopped = source.conversation("photos");
+    source.compact("photos");
+    expect(source.conversation("photos")).toBe(stopped);
   });
 
   it("renames a session, ignoring an empty title", () => {

@@ -19,7 +19,7 @@ import { ChevronDown, Laptop, PanelLeft, SquarePen, Users } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import type { SessionKind } from "../conversation/model";
 import { useI18n } from "../i18n/I18n";
-import { IconButton } from "../ui/Button";
+import { IconButton } from "@nl/ui/Button";
 import styles from "./TitleBar.module.css";
 
 interface Props {
